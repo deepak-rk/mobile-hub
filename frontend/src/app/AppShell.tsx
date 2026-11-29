@@ -1,4 +1,5 @@
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
+import { ActivityBell } from '@/features/activity/components/ActivityBell';
 import { BrandLogo } from '@/components/ui/BrandLogo';
 import { Button, useTheme } from 'react-design-kit';
 import { icons, iconSize } from '@/lib/icons';
@@ -98,6 +99,7 @@ export function AppShell() {
           >
             <ThemeIcon size={iconSize.control} aria-hidden="true" />
           </Button>
+          <ActivityBell />
           <UserMenu />
         </div>
       </header>

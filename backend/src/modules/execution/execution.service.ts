@@ -1,4 +1,5 @@
 import * as fs from 'fs';
+import { recordActivity } from '../activity/activity.service';
 import * as path from 'path';
 import * as os from 'os';
 import * as crypto from 'crypto';
@@ -436,6 +437,21 @@ export async function setStatus(
     run.unmarkModified('errorClass');
   }
   publishExecutionEvent(run.id as string, { type: 'status', status });
+  if (TERMINAL_STATUSES.includes(status)) {
+    const kind = status === 'passed' ? 'run_passed' : status === 'failed' ? 'run_failed' : 'run_cancelled';
+    const why = status === 'failed' && run.errorClass ? ` (${run.errorClass})` : '';
+    await recordActivity({
+      kind,
+      title: `Run ${status}: ${run.project} · ${run.suite}${why}`,
+      detail: `${run.branch} on ${run.deviceUdid}`,
+      link: `/execution/${run.id as string}`,
+      machineId: run.machineId,
+      deviceUdid: run.deviceUdid,
+      actor: run.triggeredBy,
+      // setStatus already refuses a second terminal write; the key also covers a retried insert.
+      dedupeKey: `run:${run.id as string}:final`,
+    });
+  }
   return true;
 }
 

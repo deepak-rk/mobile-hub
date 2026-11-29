@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, afterEach } from 'vitest';
+import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import { Device } from './device.model';
 import {
   syncDevices,
@@ -24,6 +24,11 @@ import {
  */
 afterEach(() => {
   vi.restoreAllMocks();
+});
+// The sync and expiry paths read the devices they are about to change (for the
+// activity log); with no database those reads return nothing.
+beforeEach(() => {
+  vi.spyOn(Device, 'find').mockReturnValue({ select: () => Promise.resolve([]) } as never);
 });
 
 describe('syncDevices', () => {
@@ -149,7 +154,7 @@ describe('releaseLock', () => {
     expect(findOneAndUpdate).toHaveBeenCalledWith(
       { udid: 'd1', 'lock.heldBy': 'user-1' },
       { lock: null, status: 'idle' },
-      { new: true },
+      { new: false },
     );
   });
 
@@ -159,7 +164,7 @@ describe('releaseLock', () => {
 
     await releaseLock('d1', 'admin-1', true);
 
-    expect(findOneAndUpdate).toHaveBeenCalledWith({ udid: 'd1' }, { lock: null, status: 'idle' }, { new: true });
+    expect(findOneAndUpdate).toHaveBeenCalledWith({ udid: 'd1' }, { lock: null, status: 'idle' }, { new: false });
   });
 
   it('narrows to the requested host when machineId is supplied, for both the admin and owner filter shapes', async () => {
@@ -170,14 +175,14 @@ describe('releaseLock', () => {
     expect(findOneAndUpdate).toHaveBeenCalledWith(
       { udid: 'd1', 'lock.heldBy': 'user-1', machineId: 'host-1' },
       { lock: null, status: 'idle' },
-      { new: true },
+      { new: false },
     );
 
     await releaseLock('d1', 'admin-1', true, 'host-1');
     expect(findOneAndUpdate).toHaveBeenCalledWith(
       { udid: 'd1', machineId: 'host-1' },
       { lock: null, status: 'idle' },
-      { new: true },
+      { new: false },
     );
   });
 });

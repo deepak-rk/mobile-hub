@@ -1,4 +1,5 @@
 import { Device, IDevice } from './device.model';
+import { recordActivity } from '../activity/activity.service';
 import { ConflictError } from '../../common/errors/app-error';
 
 /** A target device; `machineId` is required to pick between hosts that share a udid. */
@@ -125,14 +126,30 @@ export async function syncDevices(
 
   // A device that was offline and is now reachable again goes back to idle
   // (offline devices never hold a lock — see the offline-marking below).
+  // Each transition is read first so the activity log can name the devices.
+  const comingBack = await Device.find({ machineId, udid: { $in: discoveredUdids }, status: 'offline' }).select('udid name');
   await Device.updateMany({ machineId, udid: { $in: discoveredUdids }, status: 'offline' }, { status: 'idle' });
 
   // Mark devices no longer seen as offline, and release any lock they held —
   // a device that dropped off its host must not stay locked forever.
+  const goingAway = await Device.find({ machineId, udid: { $nin: discoveredUdids }, status: { $ne: 'offline' } }).select('udid name lock');
   const offlineResult = await Device.updateMany(
     { machineId, udid: { $nin: discoveredUdids }, status: { $ne: 'offline' } },
     { status: 'offline', isLocallyReachable: false, lock: null },
   );
+  for (const d of comingBack ?? []) {
+    await recordActivity({ kind: 'device_online', title: `${d.name} is back online`, machineId, deviceUdid: d.udid, link: '/devices' });
+  }
+  for (const d of goingAway ?? []) {
+    await recordActivity({
+      kind: 'device_offline',
+      title: `${d.name} went offline`,
+      detail: d.lock ? `Its lock (${d.lock.reason ?? d.lock.sessionId}) was released.` : `No longer reported by ${machineId}.`,
+      machineId,
+      deviceUdid: d.udid,
+      link: '/devices',
+    });
+  }
 
   return { upserted: discovered.length, markedOffline: offlineResult.modifiedCount };
 }
@@ -146,7 +163,7 @@ export async function acquireLock(
   machineId?: string,
 ): Promise<IDevice | null> {
   // Atomic: only succeeds if lock is currently null
-  return Device.findOneAndUpdate(
+  const device = await Device.findOneAndUpdate(
     machineId ? { udid, machineId, lock: null } : { udid, lock: null },
     {
       lock: { heldBy: userId, sessionId, acquiredAt: new Date(), reason },
@@ -154,6 +171,17 @@ export async function acquireLock(
     },
     { new: true },
   );
+  if (device) {
+    await recordActivity({
+      kind: 'device_locked',
+      title: `${device.name} locked${reason ? `: ${reason}` : ''}`,
+      machineId: device.machineId,
+      deviceUdid: device.udid,
+      actor: userId,
+      link: '/devices',
+    });
+  }
+  return device;
 }
 
 export async function releaseLock(
@@ -164,7 +192,25 @@ export async function releaseLock(
 ): Promise<IDevice | null> {
   const base = isAdmin ? { udid } : { udid, 'lock.heldBy': userId };
   const filter = machineId ? { ...base, machineId } : base;
-  return Device.findOneAndUpdate(filter, { lock: null, status: 'idle' }, { new: true });
+  // One write; the document as it was tells us whether a lock was actually released.
+  const before = await Device.findOneAndUpdate(filter, { lock: null, status: 'idle' }, { new: false });
+  if (before?.lock) {
+    await recordActivity({
+      kind: 'device_released',
+      title: `${before.name} released`,
+      detail: before.lock?.reason ?? null,
+      machineId: before.machineId,
+      deviceUdid: before.udid,
+      actor: userId,
+      link: '/devices',
+    });
+  }
+  if (before) {
+    // Callers get the device as it now is, as with `new: true`.
+    before.lock = null;
+    before.status = 'idle';
+  }
+  return before;
 }
 
 /**
@@ -201,9 +247,20 @@ export async function releaseExpiredLocks(ttlMinutes: number | null): Promise<nu
   if (ttlMinutes == null) return 0;
 
   const cutoff = new Date(Date.now() - ttlMinutes * 60_000);
+  const expired = await Device.find({ lock: { $ne: null }, 'lock.acquiredAt': { $lt: cutoff } }).select('udid name machineId lock');
   const result = await Device.updateMany(
     { lock: { $ne: null }, 'lock.acquiredAt': { $lt: cutoff } },
     { lock: null, status: 'idle' },
   );
+  for (const d of expired ?? []) {
+    await recordActivity({
+      kind: 'device_released',
+      title: `${d.name} released: lock expired after ${ttlMinutes} min`,
+      detail: d.lock?.reason ?? null,
+      machineId: d.machineId,
+      deviceUdid: d.udid,
+      link: '/devices',
+    });
+  }
   return result.modifiedCount;
 }

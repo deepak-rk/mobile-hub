@@ -29,6 +29,7 @@ import { installRunsRoutes } from './modules/device-installs/install-runs.routes
 import { uninstallRunsRoutes } from './modules/device-installs/uninstall-runs.routes';
 import { executionRoutes } from './modules/execution/execution.routes';
 import { schedulesRoutes } from './modules/schedules/schedules.routes';
+import { activityRoutes } from './modules/activity/activity.routes';
 import { streamingRoutes } from './modules/streaming/streaming.routes';
 import { analyticsRoutes } from './modules/analytics/analytics.routes';
 import { AppError } from './common/errors/app-error';
@@ -211,6 +212,7 @@ export async function buildApp(config: EffectiveConfig): Promise<FastifyInstance
   void app.register(gated(app, 'streaming', streamingRoutes), { prefix: '/api/devices' });
   void app.register(gated(app, 'analytics', analyticsRoutes), { prefix: '/api/analytics' });
   void app.register(deviceJobsRoutes, { prefix: '/api/device-jobs' });
+  void app.register(activityRoutes, { prefix: '/api/activity' });
 
   return app;
 }

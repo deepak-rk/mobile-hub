@@ -7,6 +7,7 @@
 import {
   AlertTriangle,
   BarChart3,
+  Bell,
   Bookmark,
   CalendarClock,
   CheckCircle2,
@@ -71,6 +72,7 @@ export const icons = {
   // Run presets (execution trigger form)
   presetSave: Bookmark,
   schedule: CalendarClock,
+  activity: Bell,
 
   // Succeeded, but with something the operator should know about
   warning: AlertTriangle,

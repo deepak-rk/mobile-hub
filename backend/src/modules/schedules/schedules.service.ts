@@ -1,4 +1,5 @@
 import { Types } from 'mongoose';
+import { recordActivity } from '../activity/activity.service';
 import { Schedule, ISchedule, ScheduleTarget, ScheduleOutcome, PrewarmResult } from './schedule.model';
 import { Cadence, closestClash, nextFireAfter, upcomingFires } from './cadence';
 import { ConflictError, NotFoundError, ValidationError } from '../../common/errors/app-error';
@@ -210,6 +211,17 @@ export async function tickSchedules(deps: TickDeps): Promise<{ fired: number; pr
     if (!claimed) continue;
     fired++;
     const outcome = await deps.fire(claimed);
+    if (outcome.result === 'failed') {
+      await recordActivity({
+        kind: 'schedule_failed',
+        title: `Schedule "${claimed.name}" could not start its run`,
+        detail: outcome.message,
+        machineId: claimed.target.machineId,
+        deviceUdid: claimed.target.deviceUdid,
+        link: '/schedules',
+        dedupeKey: `schedule:${String(claimed._id)}:${s.nextRunAt.toISOString()}`,
+      });
+    }
     await Schedule.updateOne(
       { _id: s._id },
       {

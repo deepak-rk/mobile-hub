@@ -1,4 +1,5 @@
 import { createBrowserRouter, RouterProvider, Navigate } from 'react-router-dom';
+import { ActivityPage } from '@/features/activity/pages/ActivityPage';
 import { SchedulesPage } from '@/features/schedules/pages/SchedulesPage';
 import { AppShell } from './AppShell';
 import { LoginPage } from '@/features/auth/LoginPage';
@@ -85,6 +86,7 @@ const router = createBrowserRouter([
         ),
       },
       { path: 'hosts', element: <HostsPage /> },
+      { path: 'activity', element: <ActivityPage /> },
       { path: 'agent-credentials', element: <AgentCredentialsPage /> },
     ],
   },

@@ -1,4 +1,5 @@
 import { Host, IHost } from './host.model';
+import { recordActivity } from '../activity/activity.service';
 import { Device } from '../devices/device.model';
 import { DeviceJob } from '../device-jobs/device-job.model';
 import { ConflictError, ForbiddenError, NotFoundError } from '../../common/errors/app-error';
@@ -185,7 +186,7 @@ export async function markStaleHostsOffline(): Promise<{
 }> {
   const cutoff = new Date(Date.now() - OFFLINE_AFTER_MS);
 
-  const stale = await Host.find({ lastHeartbeatAt: { $lt: cutoff }, status: 'online' }).select('machineId');
+  const stale = await Host.find({ lastHeartbeatAt: { $lt: cutoff }, status: 'online' }).select('machineId hostname');
   if (stale.length === 0) return { hosts: 0, devices: 0, abandonedInstalls: 0 };
 
   const machineIds = stale.map((h) => h.machineId);
@@ -195,6 +196,15 @@ export async function markStaleHostsOffline(): Promise<{
     { machineId: { $in: machineIds }, status: { $ne: 'offline' } },
     { status: 'offline', isLocallyReachable: false, lock: null },
   );
+  for (const h of stale) {
+    await recordActivity({
+      kind: 'host_offline',
+      title: `Host ${h.hostname ?? h.machineId} stopped sending heartbeats`,
+      detail: 'Its devices were marked offline and their locks released.',
+      machineId: h.machineId,
+      link: '/hosts',
+    });
+  }
 
   // The agent that was doing this host's installs/uninstalls is gone, so
   // anything it had started is abandoned. It is never retried on its own:

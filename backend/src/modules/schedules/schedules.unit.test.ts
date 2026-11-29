@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach, type MockInstance } from 'vitest';
 import Fastify from 'fastify';
 import { PLATFORM_DEFAULTS } from '../../config/org-config.schema';
 import { AppError } from '../../common/errors/app-error';
@@ -16,7 +16,9 @@ const schedule = {
   target: { machineId: 'host-a', deviceUdid: 'emulator-5554', project: 'demo', branch: 'main', variant: null, suite: 'smoke', buildId: 'b1' },
 } as unknown as ISchedule;
 
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 describe('schedule routes: the edit allow-list', () => {
   async function build() {
@@ -78,9 +80,9 @@ describe('defaultFire', () => {
 });
 
 describe('defaultPrewarm', () => {
-  let install: ReturnType<typeof vi.spyOn>;
+  let install: MockInstance<[installs.TriggerInstallRunInput], Promise<unknown>>;
   beforeEach(() => {
-    install = vi.spyOn(installs, 'triggerInstallRun').mockResolvedValue({} as never);
+    install = vi.spyOn(installs, 'triggerInstallRun').mockResolvedValue({} as never) as unknown as typeof install;
     vi.spyOn(defaultPreflightDeps, 'isInstalled').mockResolvedValue(false);
   });
   const device = (over: Record<string, unknown>) =>

@@ -8,6 +8,7 @@ import { ExecutionRun } from './execution-run.model';
 import { env } from '../../config/env';
 import { PLATFORM_DEFAULTS, resolveProjects } from '../../config/org-config.schema';
 import * as devicesService from '../devices/devices.service';
+import * as activityService from '../activity/activity.service';
 import {
   triggerExecutionRun,
   cancelExecutionRun,
@@ -867,6 +868,25 @@ describe('status writes', () => {
     expect(doc.status).toBe('failed');
     expect(doc.failureKind).toBe('test');
     expect(doc.unmarkModified).toHaveBeenCalledWith('status');
+  });
+
+  it('records one activity event when a run reaches a final status, and none for a step in between or a refused write', async () => {
+    const record = vi.spyOn(activityService, 'recordActivity').mockResolvedValue();
+    const running = fakeRunDoc({ status: 'preparing' });
+    await setStatus(running as never, 'running');
+    expect(record).not.toHaveBeenCalled();
+
+    await setStatus(running as never, 'failed', { errorClass: 'test_assertion' });
+    expect(record).toHaveBeenCalledTimes(1);
+    expect(record.mock.calls[0][0]).toMatchObject({
+      kind: 'run_failed',
+      dedupeKey: `run:${String(running.id)}:final`,
+      link: `/execution/${String(running.id)}`,
+    });
+    expect(record.mock.calls[0][0].title).toContain('test_assertion');
+
+    await setStatus(fakeRunDoc({ status: 'passed' }) as never, 'failed');
+    expect(record).toHaveBeenCalledTimes(1);
   });
 });
 
