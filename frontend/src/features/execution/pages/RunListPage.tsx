@@ -8,6 +8,7 @@ import { CurrentRunPanel } from '../components/CurrentRunPanel';
 import { PipelineTabs } from '../components/PipelineTabs';
 import { SchedulesPanel } from '@/features/schedules/pages/SchedulesPage';
 import { Readout } from '@/components/ui/Readout';
+import { api } from '@/services/api';
 import { RunFilterBar } from '../components/RunFilterBar';
 import { RunTable } from '../components/RunTable';
 import { TriggerRunForm } from '../components/TriggerRunForm';
@@ -139,6 +140,17 @@ export function RunListPage() {
             suite={suite}
             onClearSuite={clearSuite}
           />
+          {tab === 'history' ? (
+            <a
+              className={styles.export}
+              href={`${api.defaults.baseURL ?? '/api'}/execution/export.csv?${new URLSearchParams(
+                Object.entries({ project, deviceUdid, machineId, suite }).filter((e): e is [string, string] => Boolean(e[1])),
+              ).toString()}`}
+              download
+            >
+              Export CSV
+            </a>
+          ) : null}
 
           {chosen.length > 0 ? (
             <div className={styles.bulkBar} role="region" aria-label="Bulk actions">

@@ -16,6 +16,7 @@ import {
 import type { IExecutionRun } from './execution-run.model';
 import { subscribeToExecutionEvents } from './execution.events';
 import { resolveInstallCommand, resolveRunCommand } from './automation-commands';
+import { runsToCsv } from './run-export';
 import { branchRefSchema, discoverSuites, SuiteDiscoveryError } from './suites/suites.service';
 import { discoverBranches, BranchDiscoveryError } from './branches.service';
 import { ExecutionRun } from './execution-run.model';
@@ -112,6 +113,18 @@ export const executionRoutes: FastifyPluginAsync = async (app) => {
     }
     const runs = await listExecutionRuns(query.data);
     return Promise.all(runs.map(withQueuePosition));
+  });
+
+  // Run history as CSV, with the same filters as the list. Declared before `/:id`.
+  app.get('/export.csv', async (req, reply) => {
+    const query = listQuery.safeParse(req.query);
+    if (!query.success) throw new ValidationError(query.error.message);
+    const runs = await listExecutionRuns(query.data);
+    const day = new Date().toISOString().slice(0, 10);
+    return reply
+      .header('Content-Type', 'text/csv; charset=utf-8')
+      .header('Content-Disposition', `attachment; filename="runs-${day}.csv"`)
+      .send(runsToCsv(runs));
   });
 
   /**

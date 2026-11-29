@@ -167,7 +167,7 @@ Items that apply here but were in neither this plan nor the code. Ordered by ris
 
 **Execution**
 6. npm install: one ETARGET retry (**done 2026-11-29**: once, only for ETARGET / "No matching version found", logged), fetch timeouts; load check that invalidates a bad cache entry; seed from the nearest complete entry on a miss.
-7. Shared (server-side) execution presets — per-browser presets exist; test impact from git diff; CSV export; artifacts zip; KPI gauges.
+7. Shared (server-side) execution presets — per-browser presets exist; test impact from git diff; CSV export; artifacts zip; KPI gauges. **CSV export done 2026-11-29** (`GET /api/execution/export.csv`, list filters, formula-safe cells; History tab link).
 
 **Devices / fleet**
 8. Stream concurrency cap and staggered capture starts.
