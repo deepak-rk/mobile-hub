@@ -505,3 +505,13 @@ export async function listBuilds(filters: { project?: string; platform?: string 
 export async function getBuild(id: string): Promise<IBuild | null> {
   return Build.findById(id);
 }
+
+/** The newest build of an app that is ready to install, or null. */
+export async function getNewestReadyBuild(
+  project: string,
+  platform: string,
+): Promise<{ buildId: string; sizeBytes: number | null; artifactUrl: string | null; createdAt: number } | null> {
+  const b = await Build.findOne({ project, platform, status: 'ready' }).sort({ createdAt: -1 });
+  return b ? { buildId: String(b._id), sizeBytes: b.sizeBytes ?? null, artifactUrl: b.artifactUrl ?? null, createdAt: b.createdAt.getTime() } : null;
+}
+

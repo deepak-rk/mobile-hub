@@ -2,6 +2,13 @@ import type { DeviceAction } from '../common/device-actions';
 import { downloadResumable, DownloadError, type ResumableDownloadOptions } from './resumable-download';
 import type { Toolchain } from './toolchain';
 import type { DeviceHealth } from './device-health';
+
+/** A build the hub suggests caching ahead of an install. */
+export interface PrestageBuild {
+  buildId: string;
+  sizeBytes: number | null;
+  artifactUrl: string | null;
+}
 import { DiscoveredDevice } from './device-discovery';
 
 export interface HostCapabilities {
@@ -131,6 +138,8 @@ export class HubClient {
     pendingUninstalls: PendingUninstall[];
     pendingAppiumRequests: PendingAppiumRequest[];
     desiredStreamCaptures: DesiredStreamCapture[];
+    /** Absent from hubs that predate pre-staging. */
+    prestageBuilds?: PrestageBuild[];
   }> {
     // The response body used to be ignored entirely — reading pendingInstalls
     // (and, as of these fields, pendingUninstalls/pendingAppiumRequests/

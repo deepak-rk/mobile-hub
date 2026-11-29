@@ -48,6 +48,9 @@ const envSchema = z.object({
   ANDROID_STREAM_CAP: z.coerce.number().int().positive().default(3),
   // Minimum gap between two capture starts on one host: a multi-view grid
   // opening four streams at once makes every adb screenrecord contend at start.
+  // Agents download the newest ready build of an app their devices recently
+  // had installed, ahead of the next install (see getPrestageBuildsForMachine).
+  AGENT_PRESTAGE_BUILDS: z.enum(['true', 'false']).default('true').transform((v) => v === 'true'),
   STREAM_START_STAGGER_MS: z.coerce.number().int().min(0).default(750),
   // Upper bound on one run's test command. Without it a hung runner kept its
   // run `running` forever — the lock TTL eventually freed the device, but the

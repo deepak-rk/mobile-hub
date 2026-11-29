@@ -35,6 +35,38 @@ function makeAgent(discovery: DeviceDiscovery, hub: ReturnType<typeof fakeHub>) 
 }
 
 describe('DeviceAgent.tick', () => {
+  it('pre-stages each build the hub suggests once, in the background', async () => {
+    const suggestion = { buildId: 'b1', sizeBytes: 10, artifactUrl: null };
+    const hub = fakeHub({
+      heartbeat: vi.fn().mockResolvedValue({
+        pendingInstalls: [],
+        pendingUninstalls: [],
+        pendingAppiumRequests: [],
+        desiredStreamCaptures: [],
+        prestageBuilds: [suggestion],
+      }) as never,
+    });
+    const prestage = vi.fn().mockResolvedValue('/cache/b1.apk');
+    const agent = new DeviceAgent({
+      machineId: 'host-1',
+      hostname: 'host-1',
+      os: 'linux',
+      agentVersion: '0.1.0',
+      capabilities: { maxDevices: 4, androidSupport: true, iosSupport: false },
+      pollIntervalMs: 10_000,
+      discovery: new SyntheticDeviceDiscovery(),
+      hub,
+      appiumHost: '127.0.0.1',
+      appiumBasePort: 4823,
+      log: () => {},
+      prestageBuild: prestage,
+    });
+    await agent.tick();
+    await agent.tick();
+    expect(prestage).toHaveBeenCalledTimes(1);
+    expect(prestage).toHaveBeenCalledWith(hub, suggestion);
+  });
+
   it('sends the health of each device once collected, and forgets a device that left', async () => {
     const hub = fakeHub();
     const health = { batteryPercent: 80, charging: false, temperatureC: 30, storageFreeBytes: 1, storageTotalBytes: 2, bootCompleted: true, screenOn: true, collectedAt: '2026-11-29T10:00:00.000Z' };

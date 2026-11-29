@@ -17,7 +17,7 @@ import { getHeartbeatHistory } from './heartbeat-history';
 import { env } from '../../config/env';
 import { collectDiagnostics, createCpuSampler } from '../../agent/diagnostics';
 import { requireAgentToken, AGENT_TRAFFIC_LOG_LEVEL } from '../agent-auth/agent-auth';
-import { getPendingInstallsForMachine, getActiveInstallCountForMachine } from '../device-installs/install-runs.service';
+import { getPendingInstallsForMachine, getActiveInstallCountForMachine, getPrestageBuildsForMachine } from '../device-installs/install-runs.service';
 import { getPendingUninstallsForMachine, getActiveUninstallCountForMachine } from '../device-installs/uninstall-runs.service';
 import { getActiveRunCountForExecutor, getActiveRunCountForMachine } from '../execution/execution.service';
 import {
@@ -149,7 +149,7 @@ export const hostsRoutes: FastifyPluginAsync = async (app) => {
     // one — the agent-polls-for-pending-installs decision this session
     // deliberately avoids inventing any new hub->agent transport. Uninstalls
     // ride the same cycle for the same reason.
-    const [pendingInstalls, pendingUninstalls, pendingAppiumRequests, desiredStreamCaptures] = await Promise.all([
+    const [pendingInstalls, pendingUninstalls, pendingAppiumRequests, desiredStreamCaptures, prestageBuilds] = await Promise.all([
       getPendingInstallsForMachine(body.data.machineId, app.config.devices.grantPermissionsOnInstall),
       getPendingUninstallsForMachine(body.data.machineId),
       // Only ever non-empty when appium.remoteEnabled — nothing sets
@@ -158,6 +158,8 @@ export const hostsRoutes: FastifyPluginAsync = async (app) => {
       getPendingAppiumRequestsForMachine(body.data.machineId),
       // Same as above, for streaming.remoteEnabled — see streaming.service.ts.
       getDesiredStreamCapturesForMachine(body.data.machineId),
+      // Builds worth caching on this host before anyone installs them.
+      env.AGENT_PRESTAGE_BUILDS ? getPrestageBuildsForMachine(body.data.machineId) : Promise.resolve([]),
     ]);
     return {
       ...host.toObject(),
@@ -166,6 +168,7 @@ export const hostsRoutes: FastifyPluginAsync = async (app) => {
       pendingUninstalls,
       pendingAppiumRequests,
       desiredStreamCaptures,
+      prestageBuilds,
     };
   });
 

@@ -1,6 +1,7 @@
 import { DeviceDiscovery, DiscoveredDevice } from './device-discovery';
 import type { Toolchain } from './toolchain';
 import type { DeviceHealth } from './device-health';
+import type { PrestageBuild } from './hub-client';
 
 const TOOLCHAIN_REFRESH_MS = 10 * 60_000;
 const DEVICE_HEALTH_REFRESH_MS = 60_000;
@@ -22,6 +23,8 @@ export interface AgentOptions {
   machineId: string;
   hostname: string;
   os: 'darwin' | 'linux' | 'win32';
+  /** Caches a build ahead of an install; omitted in tests that do not care. */
+  prestageBuild?: (hub: HubClient, build: PrestageBuild) => Promise<unknown>;
   /** Reads one Android device's health snapshot; omitted in tests that do not care. */
   collectDeviceHealth?: (udid: string) => Promise<DeviceHealth>;
   /** Reads tool versions for the heartbeat; omitted in tests that do not care. */
@@ -95,6 +98,26 @@ export class DeviceAgent {
     console.warn(`⚠️ Protocol mismatch: hub speaks ${hubProtocolVersion}, this agent ${AGENT_PROTOCOL_VERSION} (${which}).`);
   }
 
+  private prestaged = new Set<string>();
+
+  /**
+   * Downloads builds the hub suggests into the local cache, in the
+   * background, each at most once per agent run (a failure is logged and not
+   * retried until the agent restarts; the install itself still downloads
+   * whatever it needs). The cache check makes an already-cached build free.
+   */
+  private startPrestaging(builds: PrestageBuild[]): void {
+    const prestage = this.opts.prestageBuild;
+    if (!prestage) return;
+    for (const b of builds) {
+      if (this.prestaged.has(b.buildId)) continue;
+      this.prestaged.add(b.buildId);
+      void prestage(this.opts.hub, b).catch((err: unknown) =>
+        this.log('warn', `pre-staging build ${b.buildId} failed: ${err instanceof Error ? err.message : String(err)}`),
+      );
+    }
+  }
+
   private deviceHealth = new Map<string, DeviceHealth>();
   private healthAt = new Map<string, number>();
   private healthInFlight = new Set<string>();
@@ -153,7 +176,7 @@ export class DeviceAgent {
 
     // Heartbeat first: a host with zero devices must still show as online,
     // otherwise an empty lab looks like a dead agent.
-    const { pendingInstalls, pendingUninstalls, pendingAppiumRequests, desiredStreamCaptures, hubProtocolVersion } =
+    const { pendingInstalls, pendingUninstalls, pendingAppiumRequests, desiredStreamCaptures, hubProtocolVersion, prestageBuilds } =
       await this.opts.hub.heartbeat({
         machineId: this.opts.machineId,
         hostname: this.opts.hostname,
@@ -167,6 +190,7 @@ export class DeviceAgent {
     this.refreshToolchain();
     this.warnOnProtocolMismatch(hubProtocolVersion);
     this.startPendingInstalls(pendingInstalls);
+    this.startPrestaging(prestageBuilds ?? []);
     this.startPendingUninstalls(pendingUninstalls);
     this.startPendingAppiumRequests(pendingAppiumRequests);
     this.streamRelay.reconcile(this.opts.hub, this.opts.machineId, desiredStreamCaptures);

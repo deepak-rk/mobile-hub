@@ -1,4 +1,4 @@
-import { getBuild } from '../builds/builds.service';
+import { getBuild, getNewestReadyBuild } from '../builds/builds.service';
 import { Build } from '../builds/build.model';
 import { getDevicesByUdids, resolveDevice, findReportedTarget, type DeviceRef } from '../devices/devices.service';
 import { Types } from 'mongoose';
@@ -581,3 +581,40 @@ export async function failStrandedQueuedInstallTargets(machineIds: string[], cre
   );
   return result.modifiedCount;
 }
+
+export interface PrestageBuild {
+  buildId: string;
+  sizeBytes: number | null;
+  artifactUrl: string | null;
+}
+
+/** Apps installed on this host within this window are worth keeping warm. */
+export const PRESTAGE_WINDOW_MS = 14 * 24 * 60 * 60 * 1000;
+export const PRESTAGE_MAX = 3;
+
+/**
+ * Builds this host's agent should hold in its cache before anyone asks: for
+ * each app (project + platform) installed on one of its devices in the last
+ * 14 days, the newest ready build. The agent downloads them in the
+ * background, so the next install of a new build starts with no transfer.
+ * At most three, newest first, to bound the disk an agent spends on it.
+ */
+export async function getPrestageBuildsForMachine(machineId: string, now = Date.now()): Promise<PrestageBuild[]> {
+  const recent = await InstallRun.find({
+    createdAt: { $gte: new Date(now - PRESTAGE_WINDOW_MS) },
+    targets: { $elemMatch: { machineId, status: 'done' } },
+  }).select('project platform');
+  const apps = new Map<string, { project: string; platform: string }>();
+  for (const r of recent) apps.set(`${r.project}|${r.platform}`, { project: r.project, platform: r.platform });
+
+  const out: Array<PrestageBuild & { createdAt: number }> = [];
+  for (const app of apps.values()) {
+    const newest = await getNewestReadyBuild(app.project, app.platform);
+    if (newest) out.push(newest);
+  }
+  return out
+    .sort((a, b) => b.createdAt - a.createdAt)
+    .slice(0, PRESTAGE_MAX)
+    .map(({ createdAt: _createdAt, ...b }) => b);
+}
+

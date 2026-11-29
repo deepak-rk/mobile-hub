@@ -1,5 +1,6 @@
 import * as os from 'os';
 import { collectToolchain } from './toolchain';
+import { ensureCachedBuild } from './installer';
 import { collectDeviceHealth } from './device-health';
 import { PACKAGE_VERSION } from '../common/version';
 import { z } from 'zod';
@@ -89,6 +90,7 @@ async function main(): Promise<void> {
     agentVersion: PACKAGE_VERSION,
     collectToolchain: () => collectToolchain(),
     collectDeviceHealth: (udid) => collectDeviceHealth(udid),
+    prestageBuild: (hub, b) => ensureCachedBuild(hub, b.buildId, b.sizeBytes, () => {}, undefined, b.artifactUrl),
     capabilities: {
       maxDevices: env.AGENT_MAX_DEVICES,
       // adb-based discovery is Android-only; iOS needs an adapter that
