@@ -1,4 +1,5 @@
 import { createBrowserRouter, RouterProvider, Navigate } from 'react-router-dom';
+import { SchedulesPage } from '@/features/schedules/pages/SchedulesPage';
 import { AppShell } from './AppShell';
 import { LoginPage } from '@/features/auth/LoginPage';
 import { DevicesPage } from '@/features/devices/pages/DevicesPage';
@@ -56,6 +57,14 @@ const router = createBrowserRouter([
         element: (
           <FeatureGate feature="execution">
             <TriggerRunPage />
+          </FeatureGate>
+        ),
+      },
+      {
+        path: 'schedules',
+        element: (
+          <FeatureGate feature="execution">
+            <SchedulesPage />
           </FeatureGate>
         ),
       },

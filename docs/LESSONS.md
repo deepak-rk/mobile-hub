@@ -313,3 +313,9 @@ That fix then broke the one existing test that exercised it for real (`config.se
 
 **The Appium driver-cache test passed when the suite ran from PowerShell and failed from Git Bash** ("spawn cmd.exe ENOENT"). It built a PATH from `process.env.SystemRoot`; inside a Vitest worker started from Git Bash, that variable (and `comspec`) read as undefined, because the worker's environment is a case-sensitive copy and Git Bash spells them differently. Plain Node in either shell saw both. Found by running the full suite from the other shell. **Fix:** the test finds `cmd.exe`'s folder in the existing PATH. **Rule:** tests do not read Windows environment variables by their exact case; and a suite run from only one shell has not been run on Windows.
 
+
+## 2026-11-29 — The same fixed-sleep flake, again, in the agent test
+
+**`agent.test.ts` "keeps polling after a failed tick" failed in a full local run** (and is the likely cause of the unexplained Linux CI failure on `492b711`, which passed on re-runs). It slept a fixed 60 ms and then expected a second poll; under a loaded run the 5 ms poll had not come round again. This is the 2026-11-24 lesson repeating: that fix changed one test and did not look for others.
+
+**Rule:** a test that expects something *to have happened* waits for it (`vi.waitFor` with a generous timeout), never for a fixed time. A fixed sleep is only acceptable as a lower bound (waiting past a window) or before asserting that something did *not* happen. When fixing one, grep for the pattern (`setTimeout(r, N)` in `*.test.ts`) and review the rest: 15 remain, most are lower bounds; `streaming.service.test.ts` and `execution.service.test.ts` have a few positive waits still to convert.

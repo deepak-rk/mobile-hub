@@ -175,9 +175,10 @@ describe('DeviceAgent.start', () => {
     });
 
     await agent.start();
-    await new Promise((r) => setTimeout(r, 60));
+    // Waits for the second sync rather than a fixed 60 ms: on a loaded CI
+    // runner the 5 ms poll had not come round again in time, and the test
+    // failed intermittently without anything being wrong.
+    await vi.waitFor(() => expect(hub.syncDevices.mock.calls.length).toBeGreaterThan(1), { timeout: 5000, interval: 10 });
     await agent.stop();
-
-    expect(hub.syncDevices.mock.calls.length).toBeGreaterThan(1);
   });
 });

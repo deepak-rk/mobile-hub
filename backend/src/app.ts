@@ -28,6 +28,7 @@ import { buildsRoutes } from './modules/builds/builds.routes';
 import { installRunsRoutes } from './modules/device-installs/install-runs.routes';
 import { uninstallRunsRoutes } from './modules/device-installs/uninstall-runs.routes';
 import { executionRoutes } from './modules/execution/execution.routes';
+import { schedulesRoutes } from './modules/schedules/schedules.routes';
 import { streamingRoutes } from './modules/streaming/streaming.routes';
 import { analyticsRoutes } from './modules/analytics/analytics.routes';
 import { AppError } from './common/errors/app-error';
@@ -205,6 +206,7 @@ export async function buildApp(config: EffectiveConfig): Promise<FastifyInstance
   void app.register(gated(app, 'builds', installRunsRoutes), { prefix: '/api/device-installs' });
   void app.register(gated(app, 'builds', uninstallRunsRoutes), { prefix: '/api/device-installs/uninstalls' });
   void app.register(gated(app, 'execution', executionRoutes), { prefix: '/api/execution' });
+  void app.register(gated(app, 'execution', schedulesRoutes), { prefix: '/api/schedules' });
   // Streaming hangs off the device resource it belongs to.
   void app.register(gated(app, 'streaming', streamingRoutes), { prefix: '/api/devices' });
   void app.register(gated(app, 'analytics', analyticsRoutes), { prefix: '/api/analytics' });

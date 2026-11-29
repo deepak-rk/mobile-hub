@@ -1,0 +1,33 @@
+.wrap {
+  overflow-x: auto;
+}
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.95em;
+}
+.table th,
+.table td {
+  text-align: left;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--color-border, #e4e1db);
+  vertical-align: top;
+}
+.disabled {
+  opacity: 0.6;
+}
+.muted {
+  color: var(--color-text-muted, #666);
+  font-size: 0.9em;
+}
+.message {
+  color: var(--color-text-muted, #666);
+}
+.actions {
+  white-space: nowrap;
+  display: flex;
+  gap: 6px;
+}
+.error {
+  color: var(--color-danger, #b3261e);
+}

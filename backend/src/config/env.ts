@@ -59,6 +59,9 @@ const envSchema = z.object({
   // Who executes runs on this hub, recorded on every run as executor.machineId.
   // Defaults to the hostname, the same default an agent uses for itself.
   HUB_MACHINE_ID: z.string().min(1).default(os.hostname()),
+  // Server-side switch for the scheduler's 60 s tick. A switch only the UI
+  // reads would leave the timer firing, so the tick itself checks this.
+  SCHEDULER_ENABLED: z.enum(['true', 'false']).default('true').transform((v) => v === 'true'),
   // Where the hub's own Appium servers listen (default 127.0.0.1). Per-host
   // wiring is deployment config, not app config, so it moved out of the YAML;
   // `appium.host` there still applies for one release, with a warning.

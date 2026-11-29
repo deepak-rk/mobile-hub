@@ -12,6 +12,7 @@ const navItems: { to: string; label: string; icon: (typeof icons)[keyof typeof i
   { to: '/devices', label: 'Devices', icon: icons.device },
   { to: '/builds', label: 'Builds', icon: icons.build, feature: 'builds' },
   { to: '/execution', label: 'Execution', icon: icons.execution, feature: 'execution' },
+  { to: '/schedules', label: 'Schedules', icon: icons.schedule, feature: 'execution' },
   { to: '/analytics', label: 'Analytics', icon: icons.analytics, feature: 'analytics' },
   { to: '/hosts', label: 'Hosts', icon: icons.host },
 ];

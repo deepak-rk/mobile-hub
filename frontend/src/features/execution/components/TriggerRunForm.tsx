@@ -14,6 +14,7 @@ import {
   useTriggerRun,
 } from '../api/execution.api';
 import { resolvePresetDevice, useRunPresets } from '../hooks/useRunPresets';
+import { ScheduleDialog } from '@/features/schedules/components/ScheduleDialog';
 import styles from './TriggerRunForm.module.css';
 
 /** Splits a command string into argv without pretending to be a real shell. */
@@ -59,6 +60,7 @@ export function TriggerRunForm() {
   const [selectedPresetId, setSelectedPresetId] = useState('');
   const [presetDialogOpen, setPresetDialogOpen] = useState(false);
   const [presetName, setPresetName] = useState('');
+  const [scheduleOpen, setScheduleOpen] = useState(false);
 
   // A declared project carries its own automation config, so the backend can
   // build the commands. One known only from run history cannot, and still
@@ -534,9 +536,41 @@ export function TriggerRunForm() {
               <icons.running size={iconSize.control} aria-hidden="true" />
               {trigger.isPending ? 'Starting…' : 'Start run'}
             </Button>
+            <Button
+              type="button"
+              variant="secondary"
+              disabled={!selectedDeviceKey || !project.trim() || !suite.trim() || !branch.trim()}
+              onClick={() => setScheduleOpen(true)}
+            >
+              <icons.schedule size={iconSize.control} aria-hidden="true" />
+              Schedule…
+            </Button>
           </div>
         </form>
       </CardBody>
+
+      {scheduleOpen
+        ? (() => {
+            const device = devices?.find((d) => deviceKey(d) === selectedDeviceKey);
+            if (!device) return null;
+            return (
+              <ScheduleDialog
+                open
+                onClose={() => setScheduleOpen(false)}
+                onCreated={() => navigate('/schedules')}
+                target={{
+                  machineId: device.machineId,
+                  deviceUdid: device.udid,
+                  project: project.trim(),
+                  branch: branch.trim(),
+                  variant: variants.includes(variant) ? variant : null,
+                  suite: suite.trim(),
+                  buildId: null,
+                }}
+              />
+            );
+          })()
+        : null}
 
       <Dialog
         open={presetDialogOpen}

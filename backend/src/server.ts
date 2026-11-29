@@ -1,4 +1,5 @@
 import { expireDeviceJobs } from './modules/device-jobs/device-jobs.service';
+import { tickSchedules, defaultFire, defaultPrewarm } from './modules/schedules/schedules.service';
 import { releaseFinishedInstallLocks } from './modules/device-installs/install-runs.service';
 import { buildApp } from './app';
 import { connectDB } from './db/connection';
@@ -31,6 +32,8 @@ import { shutdownAppiumServers } from './modules/execution/appium.service';
 import { agentTokenIsConfigured } from './modules/agent-auth/agent-auth';
 import dynamicImport from './common/dynamic-import';
 import type * as MongooseIndexGuard from 'mongoose-index-guard';
+
+const SCHEDULER_TICK_MS = 60_000;
 
 async function start(): Promise<void> {
   let config;
@@ -262,6 +265,22 @@ async function start(): Promise<void> {
     });
   }, QUEUE_DISPATCH_INTERVAL_MS);
 
+  // Recurring runs. Behind a server-side switch (SCHEDULER_ENABLED) and the
+  // execution toggle, both read per tick; each fire is claimed atomically in
+  // tickSchedules, so overlapping ticks or a second hub never double-fire.
+  const fireScheduled = defaultFire(() => app.config);
+  const schedulerInterval = runNowAndEvery(() => {
+    if (!env.SCHEDULER_ENABLED || !app.config.features.execution) return;
+    tickSchedules({ now: () => Date.now(), fire: fireScheduled, prewarm: defaultPrewarm })
+      .then(({ fired, prewarmed }) => {
+        if (fired > 0) app.log.info(`Scheduler fired ${fired} schedule(s)`);
+        if (prewarmed > 0) app.log.info(`Scheduler pre-warmed the app for ${prewarmed} upcoming schedule(s)`);
+      })
+      .catch((err: unknown) => {
+        app.log.error(err, 'Scheduler tick failed');
+      });
+  }, SCHEDULER_TICK_MS);
+
   const shutdown = async (signal: string) => {
     app.log.info(`${signal} received — shutting down`);
     clearInterval(staleHostInterval);
@@ -270,6 +289,7 @@ async function start(): Promise<void> {
     clearInterval(buildGcInterval);
     clearInterval(deviceLockSweepInterval);
     clearInterval(queueDispatchInterval);
+    clearInterval(schedulerInterval);
     // No capture process may outlive the server.
     await streamingService.shutdown();
     // Same rule as captures: a server this process started must not outlive it.
