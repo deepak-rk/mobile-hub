@@ -185,3 +185,53 @@ Items that apply here but were in neither this plan nor the code. Ordered by ris
 **Found by the 2026-11-22 verification and device-level pass — all done:** suites follow the chosen branch (`f137197`), the form starts on the remote default branch (`b69330d`), branch checkouts are de-duplicated and pruned (`8e5d68d`); trigger picker and presets keyed by host (`a0e7afc`); install notes shown as "Done with warning" (`f137197`, tested `495e794`); cancel during cache restore (`ecc6324`); `stop.mjs` orphan watchers (`acd8c4a`); backend healthcheck (`361e234`); emulator stability (`16a7aed`).
 
 The Unverified rows were all resolved by a code check (`3466d8c`).
+
+---
+
+## 10. Gaps found by reading the reference farm's own screens (2026-11-29)
+
+**Source.** 14 photographs of the reference farm's running UI (Devices in both themes, Infrastructure, Execution current + history, a run detail). Earlier revisions of this plan were built from its *architecture* pages; this section is built from the *product*. Same rule as §0: architecture and lessons only — no organisation, host, product, brand, entity or people names are carried in. Screens rendered in `docs/mockups/`.
+
+Three of these are features with no equivalent anywhere in this plan or in `docs/accountability-2026-11.html`. The rest are presentation contracts worth copying, or data we already hold and do not surface.
+
+### 10.1 Absent from both the plan and the code
+
+| # | What the reference has | Why it matters here | Where it lands |
+|---|---|---|---|
+| 1 | **A "cinema" tab on run detail** — a fourth tab beside Overview / Scenarios / Log, replaying a run visually | We built failure evidence (one screenshot of the failing step, §4 Phase 3). Cinema is the larger idea: the run as a sequence. Our shared-capture streaming already produces frames; nothing retains them per run | New — Phase 3 candidate, after combined reports |
+| 2 | **In-product guided tours recorded from the real app** — a step list with per-step durations, step tooltips over live UI, keyboard stepping, a notes toggle | This is how the farm onboards. For an open-source tool whose adoption depends on a stranger understanding it in five minutes, it is arguably a headline feature, not a nicety | New — no phase; raise as a product decision |
+| 3 | **Per-device run-health strip** — the last N run outcomes as dots on the device card | We store every run with its device. We have never surfaced "is this device flaky" at the point where someone picks a device. One query, large payoff | New — small, Phase 2/3 |
+
+### 10.2 Data we already hold and do not show
+
+| # | Reference behaviour | What we have | Gap |
+|---|---|---|---|
+| 4 | Installed apps shown as icons + count on the device card | Install history per `{machineId, udid}` | Surface it on the card, so "which build is on this phone" is answered before claiming it |
+| 5 | Run list shows a **stacked pass/fail bar** per run, plus a **failure-reason column** | `summarizeAllureResults` counts total/passed/failed/broken/skipped; `errorClass` on every failure | Presentation only. Show the bar, and show `errorClass` + message rather than a bare status |
+| 6 | A **Source** column distinguishing where a run came from | `triggeredBy` and `executor` exist | We cannot currently say *manual vs schedule vs rerun vs API* in one column. Derive a `source` projection |
+| 7 | Appium reachability reported as **latency in ms**, not just up/down | `/hosts/appium-ready` returns a boolean | Record the probe round-trip; "ok · 81 ms" and "ok · 1900 ms" are different operational facts |
+| 8 | Agent capability chips naming the **toolchain** (Xcode version, XCUITest, ADB, device-bridge, installed iOS runtimes) | §4 Phase 5 says "capabilities beyond today's" without naming them | This is the list. Adopt it verbatim as the capability payload |
+
+### 10.3 Presentation contracts worth copying
+
+9. **Status summary tiles with a left colour bar** on every list page (Devices: available / in use / offline; Execution: running / queued / passed / failed), each carrying a count, a coloured label and a one-line caption. Consistent across pages.
+10. **Sections grouped by state with counts** (`AVAILABLE · 26`) rather than one flat list with a status column.
+11. **A state guide** pairing every state with the action it implies ("Available → install a build or view live", "Offline → reconnect or reboot"). Cheap, and the only on-screen thing that tells a new user what to *do*.
+12. **A four-segment stage strip per running run**, each segment carrying its own measurement, with the in-flight segment marked. Our stage model is richer than the reference's (we have `app_preflight` and `collecting`); the strip must flex to six segments without becoming a smear.
+13. **An inline live-log tail** (last few lines) on each running run in the list, so the list answers "is it moving" without opening the run.
+14. **A 60-minute heartbeat histogram per host.** The single highest-value component observed. A dead agent reads as a run of broken ticks, an intermittent one as a speckled strip — *when* it broke, not just that it is down. Needs rolling heartbeat retention per host, which §4 Phase 5 does not currently ask for.
+15. **Grid / Table / Multi-view** as one three-way switch on Devices. We have a multi-device view; it is not reachable as a peer of the list.
+16. **A persistent fleet-health indicator in the header** (`12/12 agents stale`) alongside the environment badge. We have the activity module; we do not have an always-visible "is the lab healthy" signal.
+17. **Short run ids as the primary handle** (`84185`) with the full id available but not shown.
+18. **Code-version and toolchain-version tables with a "sync all" action.** This is the UI for the agent self-update / deploy gap already recorded in §9 items 11 and in the accountability page as `Agent self-update`, `Tarball installer`, `deploy-requests`. Worth noting the reference has the *screen* and not the mechanism either — both tables render "no agents have reported version info yet".
+
+### 10.4 What the screens confirm we already got right
+
+- A run showing **"started 2397m ago" while still `Running`** is a 40-hour run nothing reaped. `EXECUTION_MAX_RUN_MINUTES` (§2 item 6) is the fix, and the reference is live evidence of the failure it prevents.
+- **"12/12 agents stale"** with every agent quiet: the ghost-reaper and stale-host sweep (§2 item 10, `markStaleHostsOffline`) address exactly this.
+- **"Sign in · soon"** in the header: the farm still has no end-user auth. §7's claim that our auth/RBAC is ahead is confirmed from its own UI.
+- The reference runs **both themes**. Our `tokens.css` already does; the badge-contrast fix (`9437379`) means ours passes in both, which the reference's amber-on-cream chips would not.
+
+### 10.5 Open question for the owner
+
+The reference exposes **entity** (its name for our `variant`) as a top-level filter on Execution and as a badge on every run row. §3 item 3 added `variants:` as an optional run dimension but deliberately deferred grouping to Phase 3. The screens suggest variant is not an optional extra there — it is the primary way runs are organised. Worth deciding whether variant becomes a first-class filter before Phase 3.
