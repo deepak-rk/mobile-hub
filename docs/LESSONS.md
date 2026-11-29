@@ -326,3 +326,9 @@ That fix then broke the one existing test that exercised it for real (`config.se
 
 **Rule:** read `tokens.css` for the name before writing `var(--…)`, and never give a token a fallback — a fallback hides a wrong name. `styles/token-usage.test.ts` now fails on a raw hex or an undefined custom property in any module stylesheet.
 
+## 2026-11-29 — A test that passed `undefined` read the machine's environment
+
+**All three backend CI jobs failed on `94ca260` while every local run passed.** `collectToolchain(platform, run, sdkRoot = process.env.ANDROID_HOME ?? …)` was called in a test with `undefined` for `sdkRoot`, meaning "no SDK". A default parameter treats an explicit `undefined` as "not given", so it read `ANDROID_HOME`, which GitHub's runners set and this machine does not; the probe then asked for the SDK's emulator path, the fake had no answer, and the assertion failed. Three later pushes were cancelled by newer ones, so the red run went unnoticed for six commits.
+
+**Rule:** a parameter whose default reads the environment takes `null` for "none", never `undefined`, and tests pass `null`. After a batch of pushes, check the CI result of each commit, not only the newest: superseded runs are cancelled and can hide a failure behind them.
+

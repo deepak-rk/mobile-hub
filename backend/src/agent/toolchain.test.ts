@@ -20,7 +20,8 @@ const fake: ToolRunner = async (cmd, args) => outputs[[cmd, ...args].join(' ')] 
 
 describe('collectToolchain', () => {
   it('reads every tool on macOS, including Xcode and available runtimes only', async () => {
-    const t = await collectToolchain('darwin', fake, undefined);
+    // null, not undefined: undefined would pick up ANDROID_HOME from the machine running the tests (CI runners set it).
+    const t = await collectToolchain('darwin', fake, null);
     expect(t).toMatchObject({
       adb: '1.0.41',
       emulator: '35.2.10.0',

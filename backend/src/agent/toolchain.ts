@@ -99,7 +99,7 @@ export function parseRuntimes(json: string | null): string[] {
 }
 
 /** The SDK's emulator binary: often not on PATH even where adb is. */
-function emulatorCommand(sdkRoot: string | undefined, platform: NodeJS.Platform): string {
+function emulatorCommand(sdkRoot: string | null, platform: NodeJS.Platform): string {
   if (!sdkRoot) return 'emulator';
   return path.join(sdkRoot, 'emulator', platform === 'win32' ? 'emulator.exe' : 'emulator');
 }
@@ -107,7 +107,8 @@ function emulatorCommand(sdkRoot: string | undefined, platform: NodeJS.Platform)
 export async function collectToolchain(
   platform: NodeJS.Platform = process.platform,
   run: ToolRunner = runTool,
-  sdkRoot: string | undefined = process.env.ANDROID_HOME ?? process.env.ANDROID_SDK_ROOT,
+  // null means "no SDK root": an explicit `undefined` would fall back to the environment.
+  sdkRoot: string | null = process.env.ANDROID_HOME ?? process.env.ANDROID_SDK_ROOT ?? null,
 ): Promise<Toolchain> {
   const [adb, emulator, appium, drivers] = await Promise.all([
     run('adb', ['version'], 10_000),
