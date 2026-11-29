@@ -21,6 +21,14 @@ If something drifted, fix it now or flag it to the user — don't let it quietly
 - Everything you're about to mark "built" or "tested" in `TODO.md` — is the status actually earned? Typecheck/lint passing is "built." Only an actual run (server boot, endpoint hit, real test execution) earns "tested."
 - Any claim in this session's summary that isn't backed by something you actually ran?
 
+## 2a. Review on three axes (Lesson 73)
+
+A change reviewed only one way hides what another way shows. Before calling a batch done, walk it once each:
+
+- **By feature:** does each capability work end to end (API, UI, docs), not only the part you edited?
+- **By artefact:** for each file touched, does everything else that reads or writes it still agree (types, tests, trackers, other packages, the E2E repo)?
+- **By user journey:** follow one real task through the product (find a device, run a suite, read the result) and look for the step that got worse.
+
 ## 3. Practice harvest
 
 - Did a pattern emerge this session worth generalizing — a convention, a way of testing something, a structural choice — that would help future sessions if it were a standing rule instead of a one-off?
