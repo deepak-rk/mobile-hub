@@ -53,7 +53,7 @@
 
   /* Status — kit's semantic names onto mobile-hub's domain names */
   --rdk-status-success: var(--status-passed);
-  --rdk-status-warning: var(--status-smoke);
+  --rdk-status-warning: var(--status-warning);
   --rdk-status-danger: var(--status-failed);
   --rdk-status-info: var(--status-running);
   --rdk-status-neutral: var(--status-cancelled);

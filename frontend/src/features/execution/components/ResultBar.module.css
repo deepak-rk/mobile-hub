@@ -10,25 +10,25 @@
   height: 8px;
   border-radius: 4px;
   overflow: hidden;
-  background: var(--color-border, #e4e1db);
+  background: var(--border-default);
 }
 .passed {
-  background: var(--color-success, #2e6b3a);
+  background: var(--status-passed);
 }
 .failed {
-  background: var(--color-danger, #b3261e);
+  background: var(--status-failed);
 }
 .broken {
-  background: var(--color-warning, #9a5b00);
+  background: var(--status-warning);
 }
 .skipped {
-  background: var(--color-text-muted, #888);
+  background: var(--text-tertiary);
 }
 .count {
   font-variant-numeric: tabular-nums;
   font-size: 0.85em;
-  color: var(--color-text-muted, #666);
+  color: var(--text-tertiary);
 }
 .none {
-  color: var(--color-text-muted, #666);
+  color: var(--text-tertiary);
 }

@@ -85,5 +85,5 @@
 
 .hubRow {
   max-width: 480px;
-  margin-bottom: var(--space-4, 16px);
+  margin-bottom: var(--space-4);
 }

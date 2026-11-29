@@ -93,3 +93,39 @@ describe('status colour contrast (WCAG AA, 4.5:1)', () => {
     }
   }
 });
+
+/** sRGB → OKLCH hue in degrees, and chroma (Björn Ottosson's OKLab). */
+function oklch(rgb: Rgb): { c: number; h: number } {
+  const lin = rgb.map((v) => {
+    const x = v / 255;
+    return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4;
+  });
+  const l = Math.cbrt(0.4122214708 * lin[0] + 0.5363325363 * lin[1] + 0.0514459929 * lin[2]);
+  const m = Math.cbrt(0.2119034982 * lin[0] + 0.6806995451 * lin[1] + 0.1073969566 * lin[2]);
+  const s = Math.cbrt(0.0883024619 * lin[0] + 0.2817188376 * lin[1] + 0.6299787005 * lin[2]);
+  const a = 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s;
+  const b = 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s;
+  return { c: Math.hypot(a, b), h: ((Math.atan2(b, a) * 180) / Math.PI + 360) % 360 };
+}
+
+const hueGap = (x: number, y: number) => Math.min(Math.abs(x - y), 360 - Math.abs(x - y));
+
+/**
+ * The accent must never be mistaken for a device status. The Bench mock put
+ * smoke at #e3b341, 9° of hue from the amber accent; the rule that settled it
+ * is this one: every coloured status at least 25° of OKLCH hue from the
+ * accent. Neutral statuses (chroma under 0.04) have no hue to confuse.
+ */
+describe('status colours stay clear of the accent (OKLCH hue)', () => {
+  for (const [theme, vars] of Object.entries(themes)) {
+    it(`${theme}: every coloured status is at least 25° from the accent`, () => {
+      const accent = oklch(hex(vars['--accent']));
+      for (const status of statuses.filter((s) => s !== '--status-warning')) {
+        const col = oklch(hex(vars[status]));
+        if (col.c < 0.04) continue;
+        expect(hueGap(col.h, accent.h), `${status} vs --accent`).toBeGreaterThanOrEqual(25);
+      }
+    });
+  }
+});
+

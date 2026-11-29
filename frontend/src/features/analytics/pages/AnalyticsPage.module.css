@@ -188,7 +188,7 @@
 
 .recentRow:hover,
 .recentRow:focus-visible {
-  background: var(--surface-sunken);
+  background: var(--bg-canvas);
 }
 
 /* The suite is what identifies a run at a glance, so it gets the space and

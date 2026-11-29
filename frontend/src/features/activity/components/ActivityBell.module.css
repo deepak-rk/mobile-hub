@@ -9,7 +9,7 @@
   color: inherit;
 }
 .bell:hover {
-  background: var(--color-surface-hover, rgba(127, 127, 127, 0.12));
+  background: var(--bg-hover);
 }
 .badge {
   position: absolute;
@@ -23,6 +23,6 @@
   font-weight: 700;
   line-height: 18px;
   text-align: center;
-  color: #fff;
-  background: var(--color-danger, #b3261e);
+  color: var(--bg-canvas);
+  background: var(--status-failed);
 }

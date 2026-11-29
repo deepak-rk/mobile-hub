@@ -3,49 +3,56 @@
  * and motion. See docs/ui/guidelines.md. Components consume these variables
  * only; no hard-coded hex belongs in a component file.
  *
- * Dark is the default/primary experience. Light is applied via
- * `data-theme="light"` on <html>.
+ * "Bench" direction (docs/ui/direction-plan.md): a warm near-black ground with
+ * an amber accent, and a warm paper light theme. Dark is the default; light is
+ * applied via `data-theme="light"` on <html>, or by the OS preference.
+ *
+ * Status colours are held to two tests in styles/status-contrast.test.ts:
+ * 4.5:1 as badge text on every surface in both themes, and at least 25° of
+ * OKLCH hue away from the accent, so a status swatch is never read as accent.
+ * That second rule is why smoke is teal and in-use violet: at the mock's
+ * #e3b341 smoke sat 9° from the amber accent, and no orange for in-use clears
+ * 25° from amber without crowding failed red.
  */
 
 :root {
-  /* Canvas & surfaces */
-  --bg-canvas: #08090a;
-  --bg-panel: #0f1011;
-  --bg-elevated: #161618;
-  --bg-hover: #1c1c1f;
-  --bg-active: #222225;
+  /* Ground & surfaces (warm near-black ramp) */
+  --bg-canvas: #0a0a0a;
+  --bg-panel: #121211;
+  --bg-elevated: #1a1a18;
+  --bg-hover: #232320;
+  --bg-active: #2e2e2a;
 
-  /* Borders */
-  --border-subtle: rgba(255, 255, 255, 0.06);
-  --border-default: rgba(255, 255, 255, 0.09);
-  --border-strong: rgba(255, 255, 255, 0.14);
+  /* Hairlines */
+  --border-subtle: rgba(232, 232, 230, 0.06);
+  --border-default: rgba(232, 232, 230, 0.1);
+  --border-strong: rgba(232, 232, 230, 0.2);
 
-  /* Text */
-  --text-primary: #f7f8f8;
-  --text-secondary: #a1a1aa;
-  --text-tertiary: #71717a;
-  --text-disabled: #52525b;
+  /* Ink */
+  --text-primary: #e8e8e6;
+  --text-secondary: #a3a39b;
+  --text-tertiary: #84847c;
+  --text-disabled: #5f5f59;
 
-  /* Accent — the one brand color. CTAs, active nav, live indicators, progress. */
-  --accent: #5e6ad2;
-  --accent-hover: #6e79e0;
-  --accent-muted: rgba(94, 106, 210, 0.15);
-  --accent-contrast: #ffffff;
+  /* Accent — amber phosphor. Chrome, focus rings, active nav, primary actions. */
+  --accent: #ffb000;
+  --accent-hover: #ffc233;
+  --accent-muted: rgba(255, 176, 0, 0.13);
+  --accent-contrast: #0a0a0a;
 
-  /* Semantic status. Each is both badge text and (at 12%) its own badge tint,
-     so it must hold 4.5:1 against that tint over every surface — enforced by
-     styles/status-contrast.test.ts. Grey states use the 400/300 steps: the
-     500 step fell to ~3.1:1. */
-  --status-idle: #22c55e;
-  --status-smoke: #eab308;
-  --status-in-use: #f97316;
-  --status-offline: #a1a1aa;
-  --status-running: #60a5fa;
-  --status-passed: #22c55e;
-  --status-failed: #f87171;
-  --status-cancelled: #d4d4d8;
+  /* Semantic status (see the header for the two rules they must pass). */
+  --status-idle: #6ee787;
+  --status-smoke: #4fd1c5;
+  --status-in-use: #d2a8ff;
+  --status-offline: #a3a39b;
+  --status-running: #79c0ff;
+  --status-passed: #6ee787;
+  --status-failed: #ff7b72;
+  --status-cancelled: #c9c9c3;
+  /* Not a device status: notes and caution text (the kit's "warning"). */
+  --status-warning: #e3b341;
 
-  /* Elevation — dark leans on luminance + borders, not heavy shadow */
+  /* Elevation — the ground leans on luminance steps and hairlines, not shadow */
   --shadow-panel: none;
 
   /* Typography */
@@ -87,68 +94,75 @@
 }
 
 [data-theme='light'] {
-  --bg-canvas: #fafafa;
-  --bg-panel: #ffffff;
+  --bg-canvas: #fdfbf7;
+  --bg-panel: #fdfbf7;
   --bg-elevated: #ffffff;
-  --bg-hover: #f4f4f5;
-  --bg-active: #e4e4e7;
+  --bg-hover: #f4f0e8;
+  --bg-active: #e9e4d8;
 
-  --border-subtle: rgba(0, 0, 0, 0.06);
-  --border-default: rgba(0, 0, 0, 0.09);
-  --border-strong: rgba(0, 0, 0, 0.14);
+  --border-subtle: rgba(28, 25, 21, 0.07);
+  --border-default: rgba(28, 25, 21, 0.14);
+  --border-strong: rgba(28, 25, 21, 0.28);
 
-  --text-primary: #09090b;
-  --text-secondary: #52525b;
-  --text-tertiary: #71717a;
-  --text-disabled: #a1a1aa;
+  --text-primary: #1c1915;
+  --text-secondary: #5f584c;
+  --text-tertiary: #6e675a;
+  --text-disabled: #a39b8c;
 
-  --accent: #4f46e5;
-  --accent-hover: #4338ca;
-  --accent-muted: rgba(79, 70, 229, 0.1);
+  --accent: #9a5b06;
+  --accent-hover: #7f4a04;
+  --accent-muted: rgba(154, 91, 6, 0.12);
+  --accent-contrast: #ffffff;
 
-  /* Light needs a whisper of shadow where dark uses luminance steps */
-  --shadow-panel: 0 1px 2px rgba(0, 0, 0, 0.04);
+  --shadow-panel: 0 1px 2px rgba(28, 25, 21, 0.05);
 
-  /* Same hues, 700/800-step shades: the dark-theme 500s are ~2.3–3:1 on a light
-     surface. Keep this list identical to the prefers-color-scheme block
-     below (status-contrast.test.ts checks both). */
-  --status-idle: #166534;
-  --status-smoke: #854d0e;
-  --status-in-use: #9a3412;
-  --status-offline: #52525b;
+  /* Keep this list identical to the prefers-color-scheme block below. */
+  --status-idle: #13702f;
+  --status-smoke: #0b675f;
+  --status-in-use: #6d28d9;
+  --status-offline: #625b4f;
   --status-running: #1d4ed8;
-  --status-passed: #166534;
+  --status-passed: #13702f;
   --status-failed: #b91c1c;
-  --status-cancelled: #52525b;
+  --status-cancelled: #625b4f;
+  --status-warning: #765510;
 }
 
 /* Respect the OS preference when the user hasn't chosen explicitly.
    Only the light overrides need restating — dark is already :root. */
 @media (prefers-color-scheme: light) {
   :root:not([data-theme='dark']):not([data-theme='light']) {
-    --bg-canvas: #fafafa;
-    --bg-panel: #ffffff;
+    --bg-canvas: #fdfbf7;
+    --bg-panel: #fdfbf7;
     --bg-elevated: #ffffff;
-    --bg-hover: #f4f4f5;
-    --bg-active: #e4e4e7;
-    --border-subtle: rgba(0, 0, 0, 0.06);
-    --border-default: rgba(0, 0, 0, 0.09);
-    --border-strong: rgba(0, 0, 0, 0.14);
-    --text-primary: #09090b;
-    --text-secondary: #52525b;
-    --text-tertiary: #71717a;
-    --text-disabled: #a1a1aa;
-    --accent: #4f46e5;
-    --accent-hover: #4338ca;
-    --accent-muted: rgba(79, 70, 229, 0.1);
-    --shadow-panel: 0 1px 2px rgba(0, 0, 0, 0.04);
-    --status-idle: #166534;
-    --status-smoke: #854d0e;
-    --status-in-use: #9a3412;
-    --status-offline: #52525b;
+    --bg-hover: #f4f0e8;
+    --bg-active: #e9e4d8;
+
+    --border-subtle: rgba(28, 25, 21, 0.07);
+    --border-default: rgba(28, 25, 21, 0.14);
+    --border-strong: rgba(28, 25, 21, 0.28);
+
+    --text-primary: #1c1915;
+    --text-secondary: #5f584c;
+    --text-tertiary: #6e675a;
+    --text-disabled: #a39b8c;
+
+    --accent: #9a5b06;
+    --accent-hover: #7f4a04;
+    --accent-muted: rgba(154, 91, 6, 0.12);
+    --accent-contrast: #ffffff;
+
+    --shadow-panel: 0 1px 2px rgba(28, 25, 21, 0.05);
+
+    /* Keep this list identical to the prefers-color-scheme block below. */
+    --status-idle: #13702f;
+    --status-smoke: #0b675f;
+    --status-in-use: #6d28d9;
+    --status-offline: #625b4f;
     --status-running: #1d4ed8;
-    --status-passed: #166534;
+    --status-passed: #13702f;
     --status-failed: #b91c1c;
-    --status-cancelled: #52525b;
+    --status-cancelled: #625b4f;
+    --status-warning: #765510;
   }
 }

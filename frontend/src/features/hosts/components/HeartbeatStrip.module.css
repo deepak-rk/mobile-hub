@@ -11,20 +11,20 @@
   border-radius: 1px;
 }
 .full {
-  background: var(--color-success, #2e6b3a);
+  background: var(--status-passed);
 }
 .partial {
-  background: var(--color-warning, #9a5b00);
+  background: var(--status-warning);
   opacity: 0.8;
 }
 .none {
-  background: var(--color-danger, #b3261e);
+  background: var(--status-failed);
   opacity: 0.35;
 }
 .legend {
   display: flex;
   justify-content: space-between;
   font-size: 11px;
-  color: var(--color-text-muted, #666);
+  color: var(--text-tertiary);
   margin-top: 2px;
 }

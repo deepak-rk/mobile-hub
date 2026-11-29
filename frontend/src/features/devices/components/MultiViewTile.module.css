@@ -4,7 +4,7 @@
   padding: var(--space-3);
   border-radius: var(--radius-control);
   border: 1px solid var(--border-subtle);
-  background: var(--bg-surface);
+  background: var(--bg-panel);
 }
 
 .head {

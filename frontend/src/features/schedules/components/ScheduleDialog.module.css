@@ -1,7 +1,7 @@
 .form {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3, 12px);
+  gap: var(--space-3);
 }
 .fieldset {
   border: 0;
@@ -9,11 +9,11 @@
   margin: 0;
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-3, 12px);
+  gap: var(--space-3);
 }
 .label {
   font-weight: 600;
-  margin-right: var(--space-2, 8px);
+  margin-right: var(--space-2);
 }
 .inline {
   display: inline-flex;
@@ -23,13 +23,13 @@
 .days {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-3, 12px);
+  gap: var(--space-3);
 }
 .hint {
-  color: var(--color-text-muted, #666);
+  color: var(--text-tertiary);
   font-size: 0.9em;
   margin: 0;
 }
 .error {
-  color: var(--color-danger, #b3261e);
+  color: var(--status-failed);
 }

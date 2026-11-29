@@ -319,3 +319,10 @@ That fix then broke the one existing test that exercised it for real (`config.se
 **`agent.test.ts` "keeps polling after a failed tick" failed in a full local run** (and is the likely cause of the unexplained Linux CI failure on `492b711`, which passed on re-runs). It slept a fixed 60 ms and then expected a second poll; under a loaded run the 5 ms poll had not come round again. This is the 2026-11-24 lesson repeating: that fix changed one test and did not look for others.
 
 **Rule:** a test that expects something *to have happened* waits for it (`vi.waitFor` with a generous timeout), never for a fixed time. A fixed sleep is only acceptable as a lower bound (waiting past a window) or before asserting that something did *not* happen. When fixing one, grep for the pattern (`setTimeout(r, N)` in `*.test.ts`) and review the rest: 15 remain, most are lower bounds; `streaming.service.test.ts` and `execution.service.test.ts` have a few positive waits still to convert. **2026-11-29:** the three in `execution.service.test.ts` failed together under a loaded full run and now wait for their condition (stage done; `hasRunningProcess`).
+
+## 2026-11-29 — CSS written against token names that did not exist
+
+**Every stylesheet I added on 2026-11-29 (activity, schedules, health, hosts strips) used `var(--color-success, #2e6b3a)`-style names** — `--color-success`, `--color-danger`, `--color-text-muted`, `--color-border` — none of which exist in `tokens.css`. Each one always painted its fallback hex, so the components ignored the theme and the token file entirely while looking fine in a quick check. Older files had the same problem without fallbacks (`--radius-md`, `--surface-raised`), where the declaration was simply dropped.
+
+**Rule:** read `tokens.css` for the name before writing `var(--…)`, and never give a token a fallback — a fallback hides a wrong name. `styles/token-usage.test.ts` now fails on a raw hex or an undefined custom property in any module stylesheet.
+
