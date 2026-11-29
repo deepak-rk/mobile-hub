@@ -214,6 +214,27 @@ async function resolveAppiumPrefix(baseUrl: string): Promise<string | null> {
   return null;
 }
 
+/**
+ * Times one `/status` probe of an endpoint about to be handed to a run, and
+ * records it on the device ("ok · 81 ms" and "ok · 1900 ms" are different
+ * facts). Best effort: a failed write never fails the run.
+ */
+async function recordAppiumHealth(device: IDevice, endpoint: AppiumEndpoint): Promise<AppiumEndpoint> {
+  const started = Date.now();
+  let ok = false;
+  try {
+    const res = await fetch(`${endpoint.baseUrl}${endpoint.path}/status`, { signal: AbortSignal.timeout(STATUS_TIMEOUT_MS) });
+    ok = res.ok;
+  } catch {
+    ok = false;
+  }
+  const appiumHealth = { ok, latencyMs: ok ? Date.now() - started : null, checkedAt: new Date() };
+  await Device.updateOne({ _id: device._id }, { appiumHealth }).catch((err: unknown) =>
+    console.error('appium health: could not record', err),
+  );
+  return endpoint;
+}
+
 /** Whether something is already answering as Appium on this endpoint. */
 async function isServerUp(endpoint: AppiumEndpoint): Promise<boolean> {
   return (await resolveAppiumPrefix(endpoint.baseUrl)) !== null;
@@ -323,10 +344,10 @@ export async function ensureAppiumServer(device: IDevice, config: EffectiveConfi
 
   const contendedUntil = Date.now() + PORT_CONTENTION_TIMEOUT_MS;
   for (;;) {
-    if (await isServerUp(endpoint)) return withResolvedPath(endpoint);
+    if (await isServerUp(endpoint)) return recordAppiumHealth(device, await withResolvedPath(endpoint));
 
     const outcome = await startServer(device, endpoint);
-    if (outcome.kind === 'started') return withResolvedPath(endpoint);
+    if (outcome.kind === 'started') return recordAppiumHealth(device, await withResolvedPath(endpoint));
 
     if (outcome.kind === 'port-busy') {
       if (Date.now() < contendedUntil) {
@@ -384,7 +405,7 @@ export async function ensureRemoteAppiumServer(device: IDevice, _config: Effecti
       baseUrl: `http://${device.remoteAppium.host}:${device.remoteAppium.port}`,
       path: '',
     };
-    if (await isServerUp(endpoint)) return withResolvedPath(endpoint);
+    if (await isServerUp(endpoint)) return recordAppiumHealth(device, await withResolvedPath(endpoint));
     await Device.findByIdAndUpdate(device._id, { remoteAppium: null });
   }
 
@@ -400,7 +421,7 @@ export async function ensureRemoteAppiumServer(device: IDevice, _config: Effecti
     const fresh = await Device.findById(device._id).select('remoteAppium');
     if (fresh?.remoteAppium) {
       const { host, port } = fresh.remoteAppium;
-      return withResolvedPath({ host, port, baseUrl: `http://${host}:${port}`, path: '' });
+      return recordAppiumHealth(device, await withResolvedPath({ host, port, baseUrl: `http://${host}:${port}`, path: '' }));
     }
   }
 

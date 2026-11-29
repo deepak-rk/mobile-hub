@@ -22,6 +22,8 @@ import { HostBlockControl } from '../components/HostBlockControl';
 import { IdConflictNotice } from '../components/IdConflictNotice';
 import { ProtocolNotice } from '../components/ProtocolNotice';
 import { VersionNotice } from '../components/VersionNotice';
+import { HeartbeatStrip } from '../components/HeartbeatStrip';
+import { ToolchainChips } from '../components/ToolchainChips';
 import { memoryUse } from '../lib/hostMetrics';
 import type { Host, HostAgentCredential, HubHost } from '../types';
 import styles from './HostsPage.module.css';
@@ -215,6 +217,8 @@ export function HostsPage() {
                 <IdConflictNotice conflict={host.idConflict ?? null} />
                 <ProtocolNotice agent={host.protocolVersion} hub={host.hubProtocolVersion} />
                 <VersionNotice agent={host.agentVersion} hub={host.hubVersion} />
+                <ToolchainChips toolchain={host.toolchain ?? null} />
+                <HeartbeatStrip history={host.heartbeatHistory} />
                 <ActivityChips activity={host.activity} />
                 <DiagnosticsPanel diagnostics={host.diagnostics} />
 

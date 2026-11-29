@@ -1,5 +1,6 @@
 import type { DeviceAction } from '../common/device-actions';
 import { downloadResumable, DownloadError, type ResumableDownloadOptions } from './resumable-download';
+import type { Toolchain } from './toolchain';
 import { DiscoveredDevice } from './device-discovery';
 
 export interface HostCapabilities {
@@ -121,6 +122,7 @@ export class HubClient {
     capabilities: HostCapabilities;
     diagnostics?: HostDiagnostics;
     protocolVersion: number;
+    toolchain?: Toolchain;
   }): Promise<{
     /** Absent from a hub that predates it. */
     hubProtocolVersion?: number;

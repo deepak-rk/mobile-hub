@@ -36,6 +36,8 @@ export interface IDevice extends Omit<Document, 'model'> {
    * one for its own, hub-local path) — this is always agent-owned.
    */
   remoteAppium: { host: string; port: number; readyAt: Date } | null;
+  /** The last `/status` probe of this device's Appium server: whether it answered and how fast. */
+  appiumHealth: { ok: boolean; latencyMs: number | null; checkedAt: Date } | null;
   lastSeenAt: Date;
   createdAt: Date;
   updatedAt: Date;
@@ -70,6 +72,7 @@ const deviceSchema = new Schema<IDevice>(
     },
     isLocallyReachable: { type: Boolean, default: true },
     appiumPort: { type: Number, default: null },
+    appiumHealth: { type: Schema.Types.Mixed, default: null },
     remoteAppiumRequestedAt: { type: Date, default: null },
     remoteAppium: {
       type: {

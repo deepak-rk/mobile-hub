@@ -1,5 +1,15 @@
 import { Schema, model, Document } from 'mongoose';
 
+export interface HostToolchain {
+  adb: string | null;
+  emulator: string | null;
+  appium: string | null;
+  drivers: Array<{ name: string; version: string | null }>;
+  xcode: string | null;
+  iosRuntimes: string[];
+  collectedAt: Date;
+}
+
 export interface IHostDiagnostics {
   diskFreeBytes: number | null;
   diskTotalBytes: number | null;
@@ -47,6 +57,8 @@ export interface IHost extends Document {
   fingerprint: string | null;
   /** The last time another machine was refused this id, kept for the Hosts page; cleared after 5 minutes without one. */
   idConflict: { at: Date; hostname: string | null } | null;
+  /** What the host can drive, by name and version (`agent/toolchain.ts`); null until an agent reports one. */
+  toolchain: HostToolchain | null;
   lastHeartbeatAt: Date;
   createdAt: Date;
   updatedAt: Date;
@@ -70,6 +82,7 @@ const hostSchema = new Schema<IHost>(
       default: null,
     },
     fingerprint: { type: String, default: null },
+    toolchain: { type: Schema.Types.Mixed, default: null },
     idConflict: {
       type: new Schema({ at: Date, hostname: { type: String, default: null } }, { _id: false }),
       default: null,

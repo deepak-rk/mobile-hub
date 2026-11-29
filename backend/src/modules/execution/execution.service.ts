@@ -1522,6 +1522,11 @@ export function releasePrepSlot(): void {
 }
 
 /** Test-only view of the counter. */
+/** Whether this process is running the run's test command right now. For tests that must act mid-run. */
+export function hasRunningProcess(runId: string): boolean {
+  return runningProcesses.has(runId);
+}
+
 export function prepSlotsInUse(): number {
   return prepActive;
 }

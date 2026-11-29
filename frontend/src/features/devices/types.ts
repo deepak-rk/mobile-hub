@@ -18,6 +18,8 @@ export interface Device {
   lock: DeviceLock | null;
   isLocallyReachable: boolean;
   lastSeenAt: string;
+  /** The last probe of this device's Appium server. Absent on older hubs, null until one ran. */
+  appiumHealth?: { ok: boolean; latencyMs: number | null; checkedAt: string } | null;
   /**
    * An install is in flight on this device right now.
    *

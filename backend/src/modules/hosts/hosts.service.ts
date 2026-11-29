@@ -1,4 +1,5 @@
-import { Host, IHost } from './host.model';
+import { Host, IHost, HostToolchain } from './host.model';
+import { recordHeartbeatMinute } from './heartbeat-history';
 import { recordActivity } from '../activity/activity.service';
 import { Device } from '../devices/device.model';
 import { DeviceJob } from '../device-jobs/device-job.model';
@@ -20,8 +21,10 @@ export async function upsertHeartbeat(data: {
   /** Absent for an agent that does not send one; the stored value is then left as it is. */
   fingerprint?: string;
   protocolVersion?: number;
+  /** Sent by agents that collect one; absent leaves the stored toolchain as it was (it is collected every 10 min, not every beat). */
+  toolchain?: Omit<HostToolchain, 'collectedAt'> & { collectedAt: string | Date };
 }): Promise<IHost> {
-  const { diagnostics: reported, fingerprint, protocolVersion, ...rest } = data;
+  const { diagnostics: reported, fingerprint, protocolVersion, toolchain, ...rest } = data;
   // Fields an older agent does not send are stored as null (unknown), never as 0.
   const diagnostics = reported
     ? {
@@ -39,12 +42,14 @@ export async function upsertHeartbeat(data: {
       ...rest,
       ...(diagnostics !== undefined ? { diagnostics } : {}),
       ...(fingerprint ? { fingerprint } : {}),
+      ...(toolchain ? { toolchain: { ...toolchain, collectedAt: new Date(toolchain.collectedAt) } } : {}),
       protocolVersion: protocolVersion ?? null,
       status: 'online',
       lastHeartbeatAt: now,
     },
     { upsert: true, new: true, setDefaultsOnInsert: true },
   );
+  await recordHeartbeatMinute(data.machineId, now);
   if (host.idConflict && now.getTime() - host.idConflict.at.getTime() > ID_CONFLICT_SHOWN_MS) {
     await Host.updateOne({ _id: host._id }, { idConflict: null });
     host.idConflict = null;

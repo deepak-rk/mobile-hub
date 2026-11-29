@@ -204,3 +204,9 @@
   white-space: nowrap;
   text-overflow: ellipsis;
 }
+
+.appium {
+  margin-top: 4px;
+  font-size: 0.8em;
+  color: var(--color-text-muted, #666);
+}

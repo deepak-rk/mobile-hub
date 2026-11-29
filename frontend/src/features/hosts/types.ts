@@ -32,6 +32,18 @@ export interface Host {
   hubProtocolVersion?: number;
   /** The hub's own version, sent with the list. Absent on older hubs. */
   hubVersion?: string;
+  /** Heartbeats per minute over the last hour, oldest first. Absent on older hubs. */
+  heartbeatHistory?: number[];
+  /** What the host can drive, by name and version; null until its agent reports one. Absent on older hubs. */
+  toolchain?: {
+    adb: string | null;
+    emulator: string | null;
+    appium: string | null;
+    drivers: Array<{ name: string; version: string | null }>;
+    xcode: string | null;
+    iosRuntimes: string[];
+    collectedAt: string;
+  } | null;
   /** Live counts on this host, composed by the hub at request time — not stored on the host document. */
   activity: {
     runs: number;

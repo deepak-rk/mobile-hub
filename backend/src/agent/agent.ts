@@ -1,4 +1,7 @@
 import { DeviceDiscovery, DiscoveredDevice } from './device-discovery';
+import type { Toolchain } from './toolchain';
+
+const TOOLCHAIN_REFRESH_MS = 10 * 60_000;
 import { HubClient, HostCapabilities, PendingInstall, PendingUninstall, PendingAppiumRequest } from './hub-client';
 import { runInstall } from './installer';
 import { runUninstall } from './uninstaller';
@@ -17,6 +20,8 @@ export interface AgentOptions {
   machineId: string;
   hostname: string;
   os: 'darwin' | 'linux' | 'win32';
+  /** Reads tool versions for the heartbeat; omitted in tests that do not care. */
+  collectToolchain?: () => Promise<Toolchain>;
   agentVersion: string;
   capabilities: HostCapabilities;
   pollIntervalMs: number;
@@ -86,6 +91,30 @@ export class DeviceAgent {
     console.warn(`⚠️ Protocol mismatch: hub speaks ${hubProtocolVersion}, this agent ${AGENT_PROTOCOL_VERSION} (${which}).`);
   }
 
+  private toolchain: Toolchain | null = null;
+  private toolchainAt = 0;
+  private toolchainInFlight = false;
+
+  /**
+   * Re-reads tool versions at most every 10 min, in the background: the
+   * probes take seconds and must never delay a heartbeat, which sends the
+   * last result it has.
+   */
+  private refreshToolchain(): void {
+    const collect = this.opts.collectToolchain;
+    if (!collect || this.toolchainInFlight || Date.now() - this.toolchainAt < TOOLCHAIN_REFRESH_MS) return;
+    this.toolchainInFlight = true;
+    void collect()
+      .then((t) => {
+        this.toolchain = t;
+        this.toolchainAt = Date.now();
+      })
+      .catch((err: unknown) => this.log('error', `toolchain probe failed: ${err instanceof Error ? err.message : String(err)}`))
+      .finally(() => {
+        this.toolchainInFlight = false;
+      });
+  }
+
   /** One discover-and-report cycle. Exposed so it can be driven directly in tests. */
   async tick(): Promise<TickResult> {
     const devices = await this.opts.discovery.discover();
@@ -101,7 +130,9 @@ export class DeviceAgent {
         capabilities: this.opts.capabilities,
         diagnostics: await collectDiagnostics(this.sampleCpu),
         protocolVersion: AGENT_PROTOCOL_VERSION,
+        ...(this.toolchain ? { toolchain: this.toolchain } : {}),
       });
+    this.refreshToolchain();
     this.warnOnProtocolMismatch(hubProtocolVersion);
     this.startPendingInstalls(pendingInstalls);
     this.startPendingUninstalls(pendingUninstalls);

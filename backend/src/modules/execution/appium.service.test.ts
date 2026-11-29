@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, afterEach } from 'vitest';
+import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import { join } from 'path';
@@ -24,6 +24,10 @@ import type { EffectiveConfig } from '../../config/org-config.schema';
  */
 afterEach(() => {
   vi.restoreAllMocks();
+});
+// The health record written after each probe; no database here.
+beforeEach(() => {
+  vi.spyOn(Device, 'updateOne').mockResolvedValue({} as never);
 });
 
 const config = { appium: { enabled: true, host: '127.0.0.1', basePort: 4723 } } as EffectiveConfig;
@@ -211,6 +215,17 @@ describe('ensureRemoteAppiumServer', () => {
     expect(endpoint).toEqual({ host: '10.0.0.5', port: 4823, baseUrl: 'http://10.0.0.5:4823', path: '' });
     expect(updateSpy).not.toHaveBeenCalled();
     expect(findByIdSpy).not.toHaveBeenCalled();
+  });
+
+  it('records how fast the adopted server answered, on the device', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true }));
+    const health = vi.spyOn(Device, 'updateOne').mockResolvedValue({} as never);
+    const device = fakeRemoteDevice({ remoteAppium: { host: '10.0.0.5', port: 4823, readyAt: new Date() } });
+    await ensureRemoteAppiumServer(device, {} as EffectiveConfig);
+    expect(health).toHaveBeenCalledWith(
+      { _id: 'device-1' },
+      { appiumHealth: { ok: true, latencyMs: expect.any(Number) as number, checkedAt: expect.any(Date) as Date } },
+    );
   });
 
   it('clears a stale reported endpoint and issues a fresh request when it no longer answers', async () => {

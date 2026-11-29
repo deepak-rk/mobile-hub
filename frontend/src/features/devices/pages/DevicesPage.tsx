@@ -151,6 +151,11 @@ export function DeviceCard({
         </div>
       ) : null}
       <RunHealthStrip runs={overview?.runHealth ?? []} />
+      {device.appiumHealth ? (
+        <div className={styles.appium} title={`Checked ${formatRelative(device.appiumHealth.checkedAt)}`}>
+          Appium {device.appiumHealth.ok ? `ok · ${device.appiumHealth.latencyMs ?? '?'} ms` : 'not answering'}
+        </div>
+      ) : null}
 
       <div className={styles.footer}>
         <span className={styles.udid}>

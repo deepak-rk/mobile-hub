@@ -13,6 +13,7 @@ import {
 } from './hosts.service';
 import { AGENT_PROTOCOL_VERSION } from '../../common/agent-protocol';
 import { PACKAGE_VERSION } from '../../common/version';
+import { getHeartbeatHistory } from './heartbeat-history';
 import { env } from '../../config/env';
 import { collectDiagnostics, createCpuSampler } from '../../agent/diagnostics';
 import { requireAgentToken, AGENT_TRAFFIC_LOG_LEVEL } from '../agent-auth/agent-auth';
@@ -68,6 +69,17 @@ const heartbeatBody = z.object({
     })
     .optional(),
   protocolVersion: z.number().int().positive().optional(),
+  toolchain: z
+    .object({
+      adb: z.string().max(64).nullable(),
+      emulator: z.string().max(64).nullable(),
+      appium: z.string().max(64).nullable(),
+      drivers: z.array(z.object({ name: z.string().max(64), version: z.string().max(64).nullable() })).max(50),
+      xcode: z.string().max(64).nullable(),
+      iosRuntimes: z.array(z.string().max(64)).max(50),
+      collectedAt: z.string().datetime(),
+    })
+    .optional(),
 });
 
 /** Live counts for a host's diagnostics panel — four independent collections, so fetched in parallel. */
@@ -101,6 +113,7 @@ export const hostsRoutes: FastifyPluginAsync = async (app) => {
 
   app.get('/', async () => {
     const hosts = await listHosts();
+    const history = await getHeartbeatHistory(hosts.map((h) => h.machineId));
     return Promise.all(
       hosts.map(async (host) => {
         const activity = await getActivityForMachine(host.machineId);
@@ -110,6 +123,8 @@ export const hostsRoutes: FastifyPluginAsync = async (app) => {
           activity,
           hubProtocolVersion: AGENT_PROTOCOL_VERSION,
           hubVersion: PACKAGE_VERSION,
+          // Heartbeats per minute over the last hour, oldest first.
+          heartbeatHistory: history.get(host.machineId) ?? [],
         };
       }),
     );

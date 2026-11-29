@@ -20,6 +20,7 @@ import {
   getQueuePosition,
   dispatchQueuedRuns,
   setStatus,
+  hasRunningProcess,
   ranZeroTests,
   saveCacheIfMissing,
   isCompleteCache,
@@ -435,13 +436,12 @@ describe('triggerExecutionRun', () => {
       const released = waitForReleaseLock();
       await triggerExecutionRun({ ...baseInput, run: { command: 'node', args: ['-e', `process.exit(${exit})`] } });
       await released;
-      // releaseLock resolves just before the stage is marked done.
-      await new Promise((r) => setTimeout(r, 20));
 
       const stages = doc.stages as { name: string; status: string; startedAt?: Date; endedAt?: Date }[];
       const execute = stages.find((st) => st.name === 'execute')!;
       const collecting = stages.find((st) => st.name === 'collecting')!;
-      expect(collecting.status).toBe('done');
+      // releaseLock resolves just before the stage is marked done: wait for it, not for a fixed time.
+      await vi.waitFor(() => expect(collecting.status).toBe('done'), { timeout: 5000 });
       expect(collecting.startedAt!.getTime()).toBeGreaterThanOrEqual(execute.endedAt!.getTime());
     }
   });
@@ -502,8 +502,8 @@ describe('triggerExecutionRun', () => {
       ...baseInput,
       run: { command: 'node', args: ['-e', 'setTimeout(() => process.exit(0), 5000)'] },
     });
-    // Give the child process a moment to actually spawn before killing it.
-    await new Promise((r) => setTimeout(r, 150));
+    // Wait until the child process is actually running before killing it.
+    await vi.waitFor(() => expect(hasRunningProcess('run-1')).toBe(true), { timeout: 10_000 });
     doc.status = 'running';
     await cancelExecutionRun('run-1');
     await released;
@@ -848,7 +848,7 @@ describe('cancelExecutionRun', () => {
     const released = waitForReleaseLock();
     // A real, long-running command, so the run is genuinely executing here.
     await triggerExecutionRun({ ...baseInput, run: { command: 'node', args: ['-e', 'setTimeout(()=>{},30000)'] } });
-    await new Promise((r) => setTimeout(r, 300));
+    await vi.waitFor(() => expect(hasRunningProcess('run-1')).toBe(true), { timeout: 10_000 });
     // The cancel request read the run back when it was still queued.
     vi.spyOn(ExecutionRun, 'findById').mockResolvedValue({ ...doc, status: 'queued' } as never);
 

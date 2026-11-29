@@ -35,6 +35,40 @@ function makeAgent(discovery: DeviceDiscovery, hub: ReturnType<typeof fakeHub>) 
 }
 
 describe('DeviceAgent.tick', () => {
+  it('sends the toolchain once collected, never waits for it, and does not re-collect every beat', async () => {
+    const hub = fakeHub();
+    const toolchain = { adb: '1.0.41', emulator: null, appium: '2.11.2', drivers: [], xcode: null, iosRuntimes: [], collectedAt: '2026-11-29T10:00:00.000Z' };
+    let release: () => void = () => {};
+    const collect = vi.fn(() => new Promise<typeof toolchain>((resolve) => (release = () => resolve(toolchain))));
+    const agent = new DeviceAgent({
+      machineId: 'host-1',
+      hostname: 'host-1',
+      os: 'linux',
+      agentVersion: '0.1.0',
+      capabilities: { maxDevices: 4, androidSupport: true, iosSupport: false },
+      pollIntervalMs: 10_000,
+      discovery: new SyntheticDeviceDiscovery(),
+      hub,
+      appiumHost: '127.0.0.1',
+      appiumBasePort: 4823,
+      log: () => {},
+      collectToolchain: collect,
+    });
+
+    await agent.tick(); // collection starts, still pending
+    await agent.tick(); // heartbeat not held up by it
+    expect(hub.heartbeat.mock.calls[0][0]).not.toHaveProperty('toolchain');
+    expect(hub.heartbeat.mock.calls[1][0]).not.toHaveProperty('toolchain');
+    expect(collect).toHaveBeenCalledTimes(1); // in flight: not started twice
+
+    release();
+    await vi.waitFor(async () => {
+      await agent.tick();
+      expect(hub.heartbeat.mock.calls.at(-1)?.[0]).toMatchObject({ toolchain });
+    });
+    expect(collect).toHaveBeenCalledTimes(1); // fresh for 10 min
+  });
+
   it('reports discovered devices to the hub', async () => {
     const hub = fakeHub();
     const agent = makeAgent(new SyntheticDeviceDiscovery(), hub);

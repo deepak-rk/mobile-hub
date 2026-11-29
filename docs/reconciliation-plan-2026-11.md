@@ -227,6 +227,8 @@ Three of these are features with no equivalent anywhere in this plan or in `docs
 
 **Done 2026-11-29:** items 3 (run-health strip), 4 (installed builds on the card; both from one `GET /api/devices/overview`), 5 (result bar + failure reason), 6 (`source` on every new run: manual / schedule / rerun) and 17 (short run ids).
 
+**Done 2026-11-29:** items 7 (Appium latency per device), 8 (toolchain chips: adb, emulator, Appium and drivers, Xcode, iOS runtimes), 14 (60-minute heartbeat strip per host) and 16 (agents online in the header).
+
 ### 10.4 What the screens confirm we already got right
 
 - A run showing **"started 2397m ago" while still `Running`** is a 40-hour run nothing reaped. `EXECUTION_MAX_RUN_MINUTES` (§2 item 6) is the fix, and the reference is live evidence of the failure it prevents.

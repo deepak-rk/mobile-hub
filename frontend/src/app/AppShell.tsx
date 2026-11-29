@@ -1,4 +1,5 @@
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
+import { FleetHealth } from '@/features/hosts/components/FleetHealth';
 import { ActivityBell } from '@/features/activity/components/ActivityBell';
 import { BrandLogo } from '@/components/ui/BrandLogo';
 import { Button, useTheme } from 'react-design-kit';
@@ -99,6 +100,7 @@ export function AppShell() {
           >
             <ThemeIcon size={iconSize.control} aria-hidden="true" />
           </Button>
+          <FleetHealth />
           <ActivityBell />
           <UserMenu />
         </div>
