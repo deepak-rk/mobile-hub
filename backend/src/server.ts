@@ -283,7 +283,20 @@ async function start(): Promise<void> {
   }, SCHEDULER_TICK_MS);
 
   const shutdown = async (signal: string) => {
-    app.log.info(`${signal} received — shutting down`);
+    // Node cannot see which process sent a signal; log what tells the cases
+    // apart: the parent (a supervisor, a terminal, a container init), how long
+    // this process ran, and whether a service manager launched it.
+    app.log.info(
+      {
+        signal,
+        pid: process.pid,
+        parentPid: process.ppid,
+        uptimeSeconds: Math.round(process.uptime()),
+        underSystemd: Boolean(process.env.INVOCATION_ID),
+        underPm2: process.env.pm_id !== undefined,
+      },
+      `${signal} received — shutting down`,
+    );
     clearInterval(staleHostInterval);
     clearInterval(analyticsInterval);
     clearInterval(weeklyAnalyticsInterval);

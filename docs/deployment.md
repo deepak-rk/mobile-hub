@@ -172,6 +172,24 @@ The second host's agent will register itself in `MachineHost` collection and beg
 
 ---
 
+## Behind a reverse proxy
+
+Live run logs and build progress are streamed (WebSocket for logs and device
+frames, server-sent events where a page subscribes to them). A proxy that
+buffers responses holds those events back until its buffer fills, so the page
+looks frozen while the run is fine.
+
+- **nginx:** `proxy_buffering off;` on the API location (or send
+  `X-Accel-Buffering: no`), and for `/ws` the usual upgrade headers
+  (`proxy_http_version 1.1; proxy_set_header Upgrade $http_upgrade;
+  proxy_set_header Connection "upgrade";`). Raise `proxy_read_timeout` above
+  the longest quiet period of a run (300 s is safe).
+- **Other proxies and load balancers:** disable response buffering for `/api`
+  and allow WebSocket upgrades on `/ws`; idle timeouts as above.
+- Artifact downloads (`/api/builds/:id/artifact`) answer `Range` requests, so
+  agents resume interrupted transfers; do not strip the `Range` /
+  `Content-Range` headers.
+
 ## Production considerations
 
 These are not blocking V1 but should be addressed before a community instance is public-facing:

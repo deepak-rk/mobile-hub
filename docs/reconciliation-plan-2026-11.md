@@ -174,13 +174,13 @@ Items that apply here but were in neither this plan nor the code. Ordered by ris
 9. verify-requests (list installed bundles from the agent, unknown ≠ none).
 10. Agent build pre-staging; device-health page. (A multi-device view already exists.)
 11. Agent service install, self-update/deploy with rollback, SHA256 tarball installer; physical iOS install target.
-12. Log the source of SIGTERM.
+12. Log the source of SIGTERM. **Done 2026-11-29** (Node cannot see the sender; the shutdown log carries parent pid, uptime, and whether systemd or PM2 launched it).
 
 **Docs / process**
-13. Reverse-proxy note: SSE must not be buffered (`X-Accel-Buffering: no`).
+13. Reverse-proxy note: SSE must not be buffered (`X-Accel-Buffering: no`). **Done 2026-11-29** (`docs/deployment.md` § Behind a reverse proxy).
 14. Symptom → check → fix and log-line → cause runbooks.
 15. Add "review by feature, by artefact, by user journey" to `docs/SELF_REVIEW.md` (Lesson 73).
-16. Frontend: lazy routes; runtime override for client feature flags (Lesson 59).
+16. Frontend: lazy routes (**done 2026-11-29**: viewers, run detail and analytics are split out; analytics alone was 398 kB); runtime override for client feature flags (Lesson 59).
 
 **Found by the 2026-11-22 verification and device-level pass — all done:** suites follow the chosen branch (`f137197`), the form starts on the remote default branch (`b69330d`), branch checkouts are de-duplicated and pruned (`8e5d68d`); trigger picker and presets keyed by host (`a0e7afc`); install notes shown as "Done with warning" (`f137197`, tested `495e794`); cancel during cache restore (`ecc6324`); `stop.mjs` orphan watchers (`acd8c4a`); backend healthcheck (`361e234`); emulator stability (`16a7aed`).
 
