@@ -147,7 +147,7 @@ const R=[
 [2,'Supervision','Agent supervision chain → launchd/PM2, label kickstart','G','No service install for agents; recorded in plan §9'],
 [2,'Install','Tarball installer, SHA256, atomic current symlink, rollback','G','Recorded in plan §9'],
 [2,'Fleet UI','Fleet view: version drift, RAM/CPU/disk bars, deploy history','F','Done 2026-11-29: hub shown as a host with its own stats; agent version against hub flagged; CPU/memory/disk bars. Deploy history waits for a deploy mechanism'],
-[2,'Fleet UI','Device health page from the pushed snapshot','L','Phase 5'],
+[2,'Fleet UI','Device health page from the pushed snapshot','P','2026-11-29: agents push battery, temperature, free storage, boot and screen state per Android device about once a minute with the device sync; the hub serves the stored snapshot (device.health) and the card shows it with warnings and a stale marker. A dedicated health page is not built'],
 [2,'Appium','Run env ALWAYS writes APPIUM_HOST/PORT/PATH, PLATFORM, UDID (Lesson 21)','F','e2d4507: per-run values win'],
 [2,'Reruns','Reruns copy the original run\'s Appium host and device host','P','Rerun passes original machineId + udid (execution.routes.ts); Appium endpoint re-resolved on the same host'],
 [2,'Locks','Lock key from the resolved owner; lookup by host + udid','F','Run lock by {udid,machineId}; 3918fbb for installs/streams'],

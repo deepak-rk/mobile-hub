@@ -2,7 +2,7 @@
  * The single place domain concepts map to Lucide icons. Import from here —
  * never reference a Lucide icon name directly in a component, so the visual
  * language stays consistent and one edit changes it everywhere.
- * See docs/ui-guidelines.md §6.
+ * See docs/ui/guidelines.md §6.
  */
 import {
   AlertTriangle,

@@ -35,6 +35,48 @@ function makeAgent(discovery: DeviceDiscovery, hub: ReturnType<typeof fakeHub>) 
 }
 
 describe('DeviceAgent.tick', () => {
+  it('sends the health of each device once collected, and forgets a device that left', async () => {
+    const hub = fakeHub();
+    const health = { batteryPercent: 80, charging: false, temperatureC: 30, storageFreeBytes: 1, storageTotalBytes: 2, bootCompleted: true, screenOn: true, collectedAt: '2026-11-29T10:00:00.000Z' };
+    const collect = vi.fn().mockResolvedValue(health);
+    let present = true;
+    const discovery = {
+      name: 'fake',
+      isAvailable: async () => true,
+      discover: async () =>
+        present ? [{ udid: 'emulator-5554', platform: 'android' as const, name: 'P', osVersion: '14', model: 'm', connectionType: 'emulator' as const }] : [],
+    };
+    const agent = new DeviceAgent({
+      machineId: 'host-1',
+      hostname: 'host-1',
+      os: 'linux',
+      agentVersion: '0.1.0',
+      capabilities: { maxDevices: 4, androidSupport: true, iosSupport: false },
+      pollIntervalMs: 10_000,
+      discovery,
+      hub,
+      appiumHost: '127.0.0.1',
+      appiumBasePort: 4823,
+      log: () => {},
+      collectDeviceHealth: collect,
+    });
+
+    const sent = (i: number) => (hub.syncDevices.mock.calls.at(i) as [string, Array<Record<string, unknown>>])[1][0];
+    await agent.tick();
+    expect(sent(0)).not.toHaveProperty('health'); // not collected yet
+    await vi.waitFor(async () => {
+      await agent.tick();
+      expect(sent(-1)).toMatchObject({ health });
+    });
+    expect(collect).toHaveBeenCalledTimes(1); // fresh for a minute
+
+    present = false;
+    await agent.tick();
+    present = true;
+    await agent.tick();
+    expect(sent(-1)).not.toHaveProperty('health'); // forgotten, not re-sent stale
+  });
+
   it('sends the toolchain once collected, never waits for it, and does not re-collect every beat', async () => {
     const hub = fakeHub();
     const toolchain = { adb: '1.0.41', emulator: null, appium: '2.11.2', drivers: [], xcode: null, iosRuntimes: [], collectedAt: '2026-11-29T10:00:00.000Z' };

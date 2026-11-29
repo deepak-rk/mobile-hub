@@ -38,6 +38,17 @@ export interface IDevice extends Omit<Document, 'model'> {
   remoteAppium: { host: string; port: number; readyAt: Date } | null;
   /** The last `/status` probe of this device's Appium server: whether it answered and how fast. */
   appiumHealth: { ok: boolean; latencyMs: number | null; checkedAt: Date } | null;
+  /** The agent's last pushed health snapshot (`agent/device-health.ts`); null until one arrives. Fields it could not read are null. */
+  health: {
+    batteryPercent: number | null;
+    charging: boolean | null;
+    temperatureC: number | null;
+    storageFreeBytes: number | null;
+    storageTotalBytes: number | null;
+    bootCompleted: boolean | null;
+    screenOn: boolean | null;
+    collectedAt: Date;
+  } | null;
   lastSeenAt: Date;
   createdAt: Date;
   updatedAt: Date;
@@ -72,6 +83,7 @@ const deviceSchema = new Schema<IDevice>(
     },
     isLocallyReachable: { type: Boolean, default: true },
     appiumPort: { type: Number, default: null },
+    health: { type: Schema.Types.Mixed, default: null },
     appiumHealth: { type: Schema.Types.Mixed, default: null },
     remoteAppiumRequestedAt: { type: Date, default: null },
     remoteAppium: {

@@ -210,3 +210,22 @@
   font-size: 0.8em;
   color: var(--color-text-muted, #666);
 }
+
+.health {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  margin-top: 4px;
+  font-size: 0.8em;
+  color: var(--color-text-muted, #666);
+}
+
+.healthWarn {
+  font-weight: 600;
+  color: var(--color-warning, #9a5b00);
+}
+
+.healthStale {
+  font-style: italic;
+}

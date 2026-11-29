@@ -1,6 +1,6 @@
 /**
  * Design tokens — the single source of truth for color, type, spacing, radius
- * and motion. See docs/ui-guidelines.md. Components consume these variables
+ * and motion. See docs/ui/guidelines.md. Components consume these variables
  * only; no hard-coded hex belongs in a component file.
  *
  * Dark is the default/primary experience. Light is applied via

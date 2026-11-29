@@ -1,7 +1,9 @@
 import { DeviceDiscovery, DiscoveredDevice } from './device-discovery';
 import type { Toolchain } from './toolchain';
+import type { DeviceHealth } from './device-health';
 
 const TOOLCHAIN_REFRESH_MS = 10 * 60_000;
+const DEVICE_HEALTH_REFRESH_MS = 60_000;
 import { HubClient, HostCapabilities, PendingInstall, PendingUninstall, PendingAppiumRequest } from './hub-client';
 import { runInstall } from './installer';
 import { runUninstall } from './uninstaller';
@@ -20,6 +22,8 @@ export interface AgentOptions {
   machineId: string;
   hostname: string;
   os: 'darwin' | 'linux' | 'win32';
+  /** Reads one Android device's health snapshot; omitted in tests that do not care. */
+  collectDeviceHealth?: (udid: string) => Promise<DeviceHealth>;
   /** Reads tool versions for the heartbeat; omitted in tests that do not care. */
   collectToolchain?: () => Promise<Toolchain>;
   agentVersion: string;
@@ -91,6 +95,34 @@ export class DeviceAgent {
     console.warn(`⚠️ Protocol mismatch: hub speaks ${hubProtocolVersion}, this agent ${AGENT_PROTOCOL_VERSION} (${which}).`);
   }
 
+  private deviceHealth = new Map<string, DeviceHealth>();
+  private healthAt = new Map<string, number>();
+  private healthInFlight = new Set<string>();
+
+  /**
+   * Health snapshots for Android devices, about once a minute each, in the
+   * background (four adb reads per device must not slow the heartbeat). A
+   * device that left is forgotten, so a stale snapshot is never re-sent.
+   */
+  private refreshDeviceHealth(devices: Array<{ udid: string; platform: string }>): void {
+    const collect = this.opts.collectDeviceHealth;
+    const present = new Set(devices.map((d) => d.udid));
+    for (const udid of [...this.deviceHealth.keys()]) if (!present.has(udid)) this.deviceHealth.delete(udid);
+    if (!collect) return;
+    for (const d of devices) {
+      if (d.platform !== 'android' || this.healthInFlight.has(d.udid)) continue;
+      if (Date.now() - (this.healthAt.get(d.udid) ?? 0) < DEVICE_HEALTH_REFRESH_MS) continue;
+      this.healthInFlight.add(d.udid);
+      void collect(d.udid)
+        .then((h) => {
+          if (present.has(d.udid)) this.deviceHealth.set(d.udid, h);
+          this.healthAt.set(d.udid, Date.now());
+        })
+        .catch((err: unknown) => this.log('error', `health of ${d.udid} failed: ${err instanceof Error ? err.message : String(err)}`))
+        .finally(() => this.healthInFlight.delete(d.udid));
+    }
+  }
+
   private toolchain: Toolchain | null = null;
   private toolchainAt = 0;
   private toolchainInFlight = false;
@@ -139,7 +171,14 @@ export class DeviceAgent {
     this.startPendingAppiumRequests(pendingAppiumRequests);
     this.streamRelay.reconcile(this.opts.hub, this.opts.machineId, desiredStreamCaptures);
 
-    const { upserted, markedOffline } = await this.opts.hub.syncDevices(this.opts.machineId, devices);
+    this.refreshDeviceHealth(devices);
+    const { upserted, markedOffline } = await this.opts.hub.syncDevices(
+      this.opts.machineId,
+      devices.map((d) => {
+        const health = this.deviceHealth.get(d.udid);
+        return health ? { ...d, health } : d;
+      }),
+    );
     return { devices, upserted, markedOffline };
   }
 

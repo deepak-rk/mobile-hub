@@ -20,6 +20,17 @@ export interface Device {
   lastSeenAt: string;
   /** The last probe of this device's Appium server. Absent on older hubs, null until one ran. */
   appiumHealth?: { ok: boolean; latencyMs: number | null; checkedAt: string } | null;
+  /** The agent's last pushed health snapshot. Absent on older hubs; null until one arrives; unreadable fields null. */
+  health?: {
+    batteryPercent: number | null;
+    charging: boolean | null;
+    temperatureC: number | null;
+    storageFreeBytes: number | null;
+    storageTotalBytes: number | null;
+    bootCompleted: boolean | null;
+    screenOn: boolean | null;
+    collectedAt: string;
+  } | null;
   /**
    * An install is in flight on this device right now.
    *

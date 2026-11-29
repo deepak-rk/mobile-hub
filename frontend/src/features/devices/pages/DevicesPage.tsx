@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { RunHealthStrip } from '../components/RunHealthStrip';
 import type { DeviceOverview } from '../lib/overview';
+import { healthSummary } from '../lib/health';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   Button,
@@ -63,6 +64,23 @@ function LockLine({ device }: { device: Device }) {
       ) : (
         <span>Held{reason ? ` · ${reason}` : ''}</span>
       )}
+    </div>
+  );
+}
+
+/** The pushed health snapshot in one line; warnings first, a stale snapshot said so. */
+function HealthLine({ health }: { health: Device['health'] }) {
+  const s = healthSummary(health);
+  if (!s || (s.parts.length === 0 && s.warnings.length === 0)) return null;
+  return (
+    <div className={styles.health} title={health ? `Reported ${formatRelative(health.collectedAt)}` : undefined}>
+      {s.warnings.map((w) => (
+        <span key={w} className={styles.healthWarn}>
+          {w}
+        </span>
+      ))}
+      <span>{s.parts.join(' · ')}</span>
+      {s.stale ? <span className={styles.healthStale}>(stale)</span> : null}
     </div>
   );
 }
@@ -151,6 +169,7 @@ export function DeviceCard({
         </div>
       ) : null}
       <RunHealthStrip runs={overview?.runHealth ?? []} />
+      <HealthLine health={device.health ?? null} />
       {device.appiumHealth ? (
         <div className={styles.appium} title={`Checked ${formatRelative(device.appiumHealth.checkedAt)}`}>
           Appium {device.appiumHealth.ok ? `ok · ${device.appiumHealth.latencyMs ?? '?'} ms` : 'not answering'}

@@ -106,6 +106,7 @@ export async function syncDevices(
     osVersion: string;
     model: string;
     connectionType: IDevice['connectionType'];
+    health?: Omit<NonNullable<IDevice['health']>, 'collectedAt'> & { collectedAt: string | Date };
   }>,
 ): Promise<{ upserted: number; markedOffline: number }> {
   const now = new Date();
@@ -118,7 +119,13 @@ export async function syncDevices(
     discovered.map((d) =>
       Device.findOneAndUpdate(
         { machineId, udid: d.udid },
-        { ...d, machineId, isLocallyReachable: true, lastSeenAt: now },
+        {
+          ...d,
+          ...(d.health ? { health: { ...d.health, collectedAt: new Date(d.health.collectedAt) } } : {}),
+          machineId,
+          isLocallyReachable: true,
+          lastSeenAt: now,
+        },
         { upsert: true, new: true, setDefaultsOnInsert: true },
       ),
     ),

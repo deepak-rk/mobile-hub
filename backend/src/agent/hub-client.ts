@@ -1,6 +1,7 @@
 import type { DeviceAction } from '../common/device-actions';
 import { downloadResumable, DownloadError, type ResumableDownloadOptions } from './resumable-download';
 import type { Toolchain } from './toolchain';
+import type { DeviceHealth } from './device-health';
 import { DiscoveredDevice } from './device-discovery';
 
 export interface HostCapabilities {
@@ -187,7 +188,7 @@ export class HubClient {
     });
   }
 
-  async syncDevices(machineId: string, devices: DiscoveredDevice[]): Promise<{ upserted: number; markedOffline: number }> {
+  async syncDevices(machineId: string, devices: Array<DiscoveredDevice & { health?: DeviceHealth }>): Promise<{ upserted: number; markedOffline: number }> {
     return this.post<{ upserted: number; markedOffline: number }>('/api/devices/sync', { machineId, devices });
   }
 

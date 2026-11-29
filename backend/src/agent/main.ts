@@ -1,5 +1,6 @@
 import * as os from 'os';
 import { collectToolchain } from './toolchain';
+import { collectDeviceHealth } from './device-health';
 import { PACKAGE_VERSION } from '../common/version';
 import { z } from 'zod';
 import * as dotenv from 'dotenv';
@@ -87,6 +88,7 @@ async function main(): Promise<void> {
     os: hostOs(),
     agentVersion: PACKAGE_VERSION,
     collectToolchain: () => collectToolchain(),
+    collectDeviceHealth: (udid) => collectDeviceHealth(udid),
     capabilities: {
       maxDevices: env.AGENT_MAX_DEVICES,
       // adb-based discovery is Android-only; iOS needs an adapter that

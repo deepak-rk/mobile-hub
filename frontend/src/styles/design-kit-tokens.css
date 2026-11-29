@@ -3,7 +3,7 @@
  *
  * The kit ships a complete `--rdk-*` palette of its own (it has to — it must
  * render standalone). But mobile-hub already has `styles/tokens.css`, and
- * `docs/ui-guidelines.md` names that the single source of truth for colour,
+ * `docs/ui/guidelines.md` names that the single source of truth for colour,
  * type, spacing and motion. Two independent palettes would drift the moment
  * anyone changed the accent in one of them.
  *

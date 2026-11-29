@@ -13,7 +13,7 @@ interface PipelineTabsProps {
  * project's other URL-synced filters already use (`useDeviceFilters`,
  * `useRunFilters`) rather than inventing a new pattern, and there's no
  * `Tabs` primitive in `react-design-kit` yet to build on
- * (docs/ui-guidelines.md §9 lists it as still-to-build).
+ * (docs/ui/guidelines.md §9 lists it as still-to-build).
  */
 export function PipelineTabs({ active, onChange, currentCount, historyCount }: PipelineTabsProps) {
   return (

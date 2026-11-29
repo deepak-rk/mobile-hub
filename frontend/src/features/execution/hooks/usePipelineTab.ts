@@ -9,7 +9,7 @@ const VALID_TABS: PipelineTab[] = ['trigger', 'current', 'history', 'board'];
  * idiom as `useDeviceFilters`/`useRunFilters` — a plain button-group backed
  * by one query param rather than a bespoke ARIA tabs widget (there is no
  * `Tabs` primitive in `react-design-kit` or elsewhere in this codebase yet;
- * see docs/ui-guidelines.md §9, still to build).
+ * see docs/ui/guidelines.md §9, still to build).
  *
  * Defaults to 'current' — landing on `/execution` shows what's happening
  * right now, which is the most actionable view; `?tab=trigger`/`history`

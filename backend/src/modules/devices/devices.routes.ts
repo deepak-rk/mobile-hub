@@ -17,6 +17,19 @@ const syncBody = z.object({
       osVersion: z.string(),
       model: z.string(),
       connectionType: z.enum(['usb', 'network', 'simulator', 'emulator']),
+      // Pushed by agents that collect it (about once a minute); absent leaves the stored snapshot alone.
+      health: z
+        .object({
+          batteryPercent: z.number().min(0).max(100).nullable(),
+          charging: z.boolean().nullable(),
+          temperatureC: z.number().min(-40).max(150).nullable(),
+          storageFreeBytes: z.number().nonnegative().nullable(),
+          storageTotalBytes: z.number().nonnegative().nullable(),
+          bootCompleted: z.boolean().nullable(),
+          screenOn: z.boolean().nullable(),
+          collectedAt: z.string().datetime(),
+        })
+        .optional(),
     }),
   ),
 });
