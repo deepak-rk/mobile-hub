@@ -58,7 +58,7 @@ const R=[
 [1,'Data','Every write stamped with machineId, every read filtered','P','machineId on hosts, devices, locks, runs, install targets'],
 [1,'Security','Real credentials committed beside placeholders in example env','F','e2d4507: production refuses placeholder JWT_SECRET/AGENT_TOKEN'],
 [1,'Builds','Map variant → build by a canonical key, not folder casing (Lesson 63)','L','Phase 1 (variant dimension)'],
-[1,'npm','Registry stale metadata → ETARGET; retry once','G','No retry on install; recorded in plan §9'],
+[1,'npm','Registry stale metadata → ETARGET; retry once','F','Done 2026-11-29: the install stage reads its output and reruns the setup command once on ETARGET / No matching version found, logging why; any other failure is not retried'],
 [1,'Git','Bare repo + one worktree per run','F','repo-checkout.ts (2026-11-22): one bare repo per automation repo, a detached worktree per run, all git work on a repo serialized; live run checked out in 3 s'],
 [1,'Network','Corporate proxy blocks chromedriver download → skip env','P','Settable through configured runner env (per-run values still win)'],
 [1,'Auth','No end-user auth on the portal','P','Ahead: JWT + viewer/operator/admin RBAC'],

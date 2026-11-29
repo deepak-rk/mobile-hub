@@ -21,6 +21,7 @@ import {
   dispatchQueuedRuns,
   setStatus,
   hasRunningProcess,
+  isStaleRegistryError,
   ranZeroTests,
   saveCacheIfMissing,
   isCompleteCache,
@@ -464,6 +465,36 @@ describe('triggerExecutionRun', () => {
       expect(doc.status).toBe('failed');
       expect(doc.errorClass).toBe(expected);
     }
+  });
+
+  it('retries a dependency install once when npm answers ETARGET, and never for any other failure', async () => {
+    const marker = path.join(tmpDir, `etarget-${Date.now()}`);
+    // Fails with npm's ETARGET the first time, succeeds the second.
+    const flaky = `const fs=require('fs');const f=${JSON.stringify(marker)};if(!fs.existsSync(f)){fs.writeFileSync(f,'');console.error('npm ERR! code ETARGET');process.exit(1)}`;
+    const doc = fakeRunDoc();
+    vi.spyOn(ExecutionRun, 'create').mockResolvedValue(doc as never);
+    vi.spyOn(devicesService, 'acquireLock').mockResolvedValue({} as never);
+    let released = waitForReleaseLock();
+    await triggerExecutionRun({ ...baseInput, setup: { command: 'node', args: ['-e', flaky] }, run: { command: 'node', args: ['-e', '0'] } });
+    await released;
+    expect(doc.status).toBe('passed');
+    expect(fs.readFileSync(doc.logPath as string, 'utf8')).toContain('retrying once');
+
+    // A plain failure is not retried: it fails at once with the install class.
+    const counter = path.join(tmpDir, `count-${Date.now()}`);
+    const failing = `const fs=require('fs');fs.appendFileSync(${JSON.stringify(counter)},'x');console.error('npm ERR! code E404');process.exit(1)`;
+    const doc2 = fakeRunDoc();
+    vi.spyOn(ExecutionRun, 'create').mockResolvedValue(doc2 as never);
+    released = waitForReleaseLock();
+    await triggerExecutionRun({ ...baseInput, setup: { command: 'node', args: ['-e', failing] }, run: { command: 'node', args: ['-e', '0'] } });
+    await released;
+    expect(doc2.errorClass).toBe('dependency_install_failed');
+    expect(fs.readFileSync(counter, 'utf8')).toBe('x');
+  });
+
+  it('recognises npm stale-registry errors only', () => {
+    expect(isStaleRegistryError('npm ERR! code ETARGET\nnpm ERR! notarget No matching version found for x@1.2.3')).toBe(true);
+    expect(isStaleRegistryError('npm ERR! code E404')).toBe(false);
   });
 
   it('classes any cancel as cancelled', async () => {

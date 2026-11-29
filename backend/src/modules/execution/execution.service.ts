@@ -534,12 +534,23 @@ async function setStage(
  * outcome — never throws for a process-level failure, so every caller can
  * always record a stage result. See common/process-supervisor.ts for why.
  */
+/** npm's answer when the registry's metadata lags what it publishes (`ETARGET`, "No matching version found"). */
+export function isStaleRegistryError(output: string): boolean {
+  return /\bETARGET\b|No matching version found for/i.test(output);
+}
+
 async function runCommand(
   cmd: RunCommand,
   cwd: string,
   logStream: fs.WriteStream,
   runId: string,
-  context: { env?: NodeJS.ProcessEnv; redact?: (text: string) => string; timeoutMs?: number } = {},
+  context: {
+    env?: NodeJS.ProcessEnv;
+    redact?: (text: string) => string;
+    timeoutMs?: number;
+    /** Sees each (redacted) chunk too, for a caller that must read the output. */
+    onOutput?: (text: string) => void;
+  } = {},
 ): Promise<RunOutcome> {
   const redact = context.redact ?? ((text: string) => text);
   const onChunk = (chunk: Buffer): void => {
@@ -549,6 +560,7 @@ async function runCommand(
     const line = redact(chunk.toString());
     logStream.write(line);
     publishExecutionEvent(runId, { type: 'log', line });
+    context.onOutput?.(line);
   };
 
   const managed = supervisor.run({
@@ -1025,10 +1037,21 @@ async function runExecution(
         return;
       }
       try {
-        const setupOutcome = await runCommand(input.setup, cwd, logStream, runId, {
-          env: runEnv,
-          redact,
-        });
+        let tail = '';
+        const keepTail = (text: string): void => {
+          tail = (tail + text).slice(-20_000);
+        };
+        let setupOutcome = await runCommand(input.setup, cwd, logStream, runId, { env: runEnv, redact, onOutput: keepTail });
+        // A registry serving stale metadata answers ETARGET for a version it
+        // does publish; the same install usually works a moment later. Once,
+        // and only for that error: any other failure is real.
+        if (!supervisor.isSuccess(setupOutcome) && !cancelledRuns.has(runId) && isStaleRegistryError(tail)) {
+          const line = '\n[mobile-hub] Dependency install hit ETARGET (stale registry metadata); retrying once.\n';
+          logStream.write(line);
+          publishExecutionEvent(runId, { type: 'log', line });
+          tail = '';
+          setupOutcome = await runCommand(input.setup, cwd, logStream, runId, { env: runEnv, redact, onOutput: keepTail });
+        }
         // Dependency install failing is an environment problem, not a test result.
         if (!(await settleStage('installing', setupOutcome, 'infra', 'dependency_install_failed'))) return;
       } finally {

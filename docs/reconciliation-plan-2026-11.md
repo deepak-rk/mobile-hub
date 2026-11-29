@@ -166,7 +166,7 @@ Items that apply here but were in neither this plan nor the code. Ordered by ris
 5. ~~No CI workflow~~ **Done `88f19e9`** (backend on ubuntu + windows, frontend); green on every push since `3f90f0c`.
 
 **Execution**
-6. npm install: one ETARGET retry, fetch timeouts; load check that invalidates a bad cache entry; seed from the nearest complete entry on a miss.
+6. npm install: one ETARGET retry (**done 2026-11-29**: once, only for ETARGET / "No matching version found", logged), fetch timeouts; load check that invalidates a bad cache entry; seed from the nearest complete entry on a miss.
 7. Shared (server-side) execution presets — per-browser presets exist; test impact from git diff; CSV export; artifacts zip; KPI gauges.
 
 **Devices / fleet**
