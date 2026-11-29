@@ -1,7 +1,5 @@
-import * as fs from 'fs';
 import type { DeviceAction } from '../common/device-actions';
-import { pipeline } from 'stream/promises';
-import { Readable, Transform } from 'stream';
+import { downloadResumable, DownloadError, type ResumableDownloadOptions } from './resumable-download';
 import { DiscoveredDevice } from './device-discovery';
 
 export interface HostCapabilities {
@@ -85,65 +83,6 @@ export interface PendingDeviceJob {
   _id: string;
   deviceUdid: string;
   action: DeviceAction;
-}
-// Build artifacts run to hundreds of MB — the plain request timeout above
-// would kill a real download partway through.
-const ARTIFACT_DOWNLOAD_TIMEOUT_MS = 5 * 60_000;
-
-/**
- * Streams a fetch response's body to `destPath`, counting bytes for progress
- * and gating on integrity before the file is considered real — shared by
- * `downloadArtifact` (via the hub) and `downloadArtifactDirect` (straight from
- * a build's origin), so both reject a truncated or empty transfer identically.
- *
- * Writes to `<destPath>.part` and only renames it to `destPath` once the byte
- * count written matches `Content-Length` (when the server sent one) — without
- * this, a connection that closes early but doesn't error the stream (a
- * truncating intermediary, say) would leave a partial file at the real
- * destination, indistinguishable from a complete one to anything reading
- * `destPath` afterwards — the caller (`installer.ts`) goes on to push
- * whatever it finds straight to a device.
- */
-async function streamToFileWithIntegrityGate(
-  res: Response,
-  destPath: string,
-  errorLabel: string,
-  onProgress?: (downloadedBytes: number, totalBytes: number | null) => void,
-): Promise<void> {
-  if (!res.body) throw new HubError(res.status, errorLabel, 'Response had no body.');
-
-  const header = res.headers.get('content-length');
-  const totalBytes = header ? Number(header) : null;
-  let downloadedBytes = 0;
-
-  const counter = new Transform({
-    transform(chunk: Buffer, _encoding, callback) {
-      downloadedBytes += chunk.length;
-      onProgress?.(downloadedBytes, Number.isFinite(totalBytes) ? totalBytes : null);
-      callback(null, chunk);
-    },
-  });
-
-  const partPath = `${destPath}.part`;
-  try {
-    await pipeline(Readable.fromWeb(res.body), counter, fs.createWriteStream(partPath));
-
-    if (downloadedBytes === 0) {
-      throw new HubError(res.status, errorLabel, 'Download produced an empty file.');
-    }
-    if (Number.isFinite(totalBytes) && downloadedBytes !== totalBytes) {
-      throw new HubError(
-        res.status,
-        errorLabel,
-        `Download truncated: expected ${totalBytes as number} bytes, got ${downloadedBytes}.`,
-      );
-    }
-
-    await fs.promises.rename(partPath, destPath);
-  } catch (err) {
-    await fs.promises.unlink(partPath).catch(() => undefined);
-    throw err;
-  }
 }
 
 /** Thin wrapper over the two endpoints an agent talks to. */
@@ -273,15 +212,7 @@ export class HubClient {
     onProgress?: (downloadedBytes: number, totalBytes: number | null) => void,
   ): Promise<void> {
     const path = `/api/builds/${buildId}/artifact`;
-    const res = await fetch(`${this.baseUrl}${path}`, {
-      headers: this.identityHeaders(),
-      signal: AbortSignal.timeout(ARTIFACT_DOWNLOAD_TIMEOUT_MS),
-    });
-    if (!res.ok || !res.body) {
-      const text = await res.text().catch(() => '');
-      throw new HubError(res.status, path, text || res.statusText);
-    }
-    await streamToFileWithIntegrityGate(res, destPath, path, onProgress);
+    await this.download(`${this.baseUrl}${path}`, path, destPath, this.identityHeaders(), onProgress);
   }
 
   /**
@@ -307,12 +238,32 @@ export class HubClient {
     destPath: string,
     onProgress?: (downloadedBytes: number, totalBytes: number | null) => void,
   ): Promise<void> {
-    const res = await fetch(originUrl, { signal: AbortSignal.timeout(ARTIFACT_DOWNLOAD_TIMEOUT_MS) });
-    if (!res.ok || !res.body) {
-      const text = await res.text().catch(() => '');
-      throw new HubError(res.status, originUrl, text || res.statusText);
+    await this.download(originUrl, originUrl, destPath, {}, onProgress);
+  }
+
+  /**
+   * Retry and stall settings for artifact downloads (`resumable-download.ts`).
+   * Defaults suit a real lab; tests turn retries down.
+   */
+  downloadOptions: Pick<ResumableDownloadOptions, 'retries' | 'stallMs' | 'sleep' | 'onRetry'> = {
+    onRetry: (attempt, reason, from) =>
+      console.warn(`⚠️ Download retry ${attempt}: ${reason}${from > 0 ? ` (resuming from ${from} bytes)` : ''}`),
+  };
+
+  /** Resumable, stall-aware download; failures surface as HubError like every other call. */
+  private async download(
+    url: string,
+    label: string,
+    destPath: string,
+    headers: Record<string, string>,
+    onProgress?: (downloadedBytes: number, totalBytes: number | null) => void,
+  ): Promise<void> {
+    try {
+      await downloadResumable(url, destPath, { ...this.downloadOptions, headers, onProgress });
+    } catch (err) {
+      if (err instanceof DownloadError) throw new HubError(err.status ?? 0, label, err.message);
+      throw err;
     }
-    await streamToFileWithIntegrityGate(res, destPath, originUrl, onProgress);
   }
 
   async reportInstallProgress(

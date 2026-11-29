@@ -26,6 +26,13 @@ function mockArtifactResponse(body: Buffer, headers: Record<string, string>) {
   );
 }
 
+/** Retries off: these mocks serve one body once; retry behaviour is tested in resumable-download.test.ts. */
+function client(url: string, token?: string) {
+  const c = new HubClient(url, token);
+  c.downloadOptions = { retries: 0, sleep: async () => {} };
+  return c;
+}
+
 describe('HubClient.downloadArtifact', () => {
   const dest = path.join(os.tmpdir(), `mh-artifact-${Date.now()}.bin`);
 
@@ -38,7 +45,7 @@ describe('HubClient.downloadArtifact', () => {
     mockArtifactResponse(body, { 'content-length': '100' });
     const seen: Array<[number, number | null]> = [];
 
-    await new HubClient('http://hub', 'tok').downloadArtifact('build-1', dest, (got, total) =>
+    await client('http://hub', 'tok').downloadArtifact('build-1', dest, (got, total) =>
       seen.push([got, total]),
     );
 
@@ -57,7 +64,7 @@ describe('HubClient.downloadArtifact', () => {
     mockArtifactResponse(Buffer.alloc(60, 1), {});
     const totals: Array<number | null> = [];
 
-    await new HubClient('http://hub').downloadArtifact('build-1', dest, (_got, total) => totals.push(total));
+    await client('http://hub').downloadArtifact('build-1', dest, (_got, total) => totals.push(total));
 
     expect(totals.every((t) => t === null)).toBe(true);
     expect(fs.statSync(dest).size).toBe(60);
@@ -66,26 +73,28 @@ describe('HubClient.downloadArtifact', () => {
   it('still downloads correctly with no progress callback supplied', async () => {
     mockArtifactResponse(Buffer.alloc(75, 3), { 'content-length': '75' });
 
-    await new HubClient('http://hub').downloadArtifact('build-1', dest);
+    await client('http://hub').downloadArtifact('build-1', dest);
 
     expect(fs.statSync(dest).size).toBe(75);
   });
 
-  it('rejects a truncated download and leaves no file at the destination', async () => {
+  it('rejects a truncated download, leaves no file at the destination, and keeps the part to resume', async () => {
     // Server claims 100 bytes but the body only actually carries 40 — the
     // shape of a connection that closes early without erroring the stream.
     mockArtifactResponse(Buffer.alloc(40, 5), { 'content-length': '100' });
 
-    await expect(new HubClient('http://hub').downloadArtifact('build-1', dest)).rejects.toThrow(/truncated/i);
+    await expect(client('http://hub').downloadArtifact('build-1', dest)).rejects.toThrow(/closed at 40 of 100/i);
 
     expect(fs.existsSync(dest)).toBe(false);
-    expect(fs.existsSync(`${dest}.part`)).toBe(false);
+    // Kept on purpose: the next attempt asks for bytes 40- instead of starting over.
+    expect(fs.statSync(`${dest}.part`).size).toBe(40);
+    fs.rmSync(`${dest}.part`, { force: true });
   });
 
   it('rejects an empty download and leaves no file at the destination', async () => {
     mockArtifactResponse(Buffer.alloc(0), { 'content-length': '0' });
 
-    await expect(new HubClient('http://hub').downloadArtifact('build-1', dest)).rejects.toThrow(/empty/i);
+    await expect(client('http://hub').downloadArtifact('build-1', dest)).rejects.toThrow(/empty/i);
 
     expect(fs.existsSync(dest)).toBe(false);
     expect(fs.existsSync(`${dest}.part`)).toBe(false);
@@ -93,8 +102,8 @@ describe('HubClient.downloadArtifact', () => {
 });
 
 /**
- * `downloadArtifactDirect` shares its integrity gate with `downloadArtifact`
- * above (`streamToFileWithIntegrityGate`) — these tests exist to confirm that
+ * `downloadArtifactDirect` shares its download path with `downloadArtifact`
+ * above (`resumable-download.ts`) — these tests exist to confirm that
  * sharing actually holds, not to re-prove byte counting from scratch.
  */
 describe('HubClient.downloadArtifactDirect', () => {
@@ -113,7 +122,7 @@ describe('HubClient.downloadArtifactDirect', () => {
     });
     vi.stubGlobal('fetch', fetchSpy);
 
-    await new HubClient('http://hub', 'tok').downloadArtifactDirect('https://origin.example/app.apk', dest);
+    await client('http://hub', 'tok').downloadArtifactDirect('https://origin.example/app.apk', dest);
 
     expect(fs.statSync(dest).size).toBe(50);
     expect(fetchSpy).toHaveBeenCalledWith(
@@ -122,18 +131,18 @@ describe('HubClient.downloadArtifactDirect', () => {
     );
     // No agent token sent to an external origin — it isn't this hub.
     const [, opts] = fetchSpy.mock.calls[0] as [string, RequestInit | undefined];
-    expect(opts?.headers).toBeUndefined();
+    expect(opts?.headers ?? {}).not.toHaveProperty('Authorization');
   });
 
   it('rejects a truncated direct download the same way the via-hub path does', async () => {
     mockArtifactResponse(Buffer.alloc(10, 1), { 'content-length': '100' });
 
     await expect(
-      new HubClient('http://hub').downloadArtifactDirect('https://origin.example/app.apk', dest),
-    ).rejects.toThrow(/truncated/i);
+      client('http://hub').downloadArtifactDirect('https://origin.example/app.apk', dest),
+    ).rejects.toThrow(/closed at 10 of 100/i);
 
     expect(fs.existsSync(dest)).toBe(false);
-    expect(fs.existsSync(`${dest}.part`)).toBe(false);
+    fs.rmSync(`${dest}.part`, { force: true });
   });
 });
 

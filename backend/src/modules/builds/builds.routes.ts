@@ -12,6 +12,7 @@ import {
   triggerBuildFetch,
 } from './builds.service';
 import { subscribeToBuildEvents } from './builds.events';
+import { parseByteRange } from './byte-range';
 import { requireAgentToken } from '../agent-auth/agent-auth';
 import { ConflictError, NotFoundError, ValidationError } from '../../common/errors/app-error';
 
@@ -49,11 +50,24 @@ export const buildsRoutes: FastifyPluginAsync = async (app) => {
       throw new ConflictError(`Build is '${build.status}', not 'ready'`, 'BUILD_NOT_READY');
     }
     const stat = fs.statSync(build.artifactPath);
-    return reply
+    void reply
       .header('Content-Type', 'application/octet-stream')
-      .header('Content-Length', stat.size)
-      .header('Content-Disposition', `attachment; filename="${build.id as string}"`)
-      .send(fs.createReadStream(build.artifactPath));
+      .header('Accept-Ranges', 'bytes')
+      .header('Content-Disposition', `attachment; filename="${build.id as string}"`);
+    // A resuming agent asks for the rest of the file (`Range: bytes=N-`), so
+    // a dropped connection costs the missing bytes, not the whole build.
+    const range = parseByteRange(req.headers.range, stat.size);
+    if (range === 'unsatisfiable') {
+      return reply.status(416).header('Content-Range', `bytes */${stat.size}`).send();
+    }
+    if (range) {
+      return reply
+        .status(206)
+        .header('Content-Range', `bytes ${range.start}-${range.end}/${stat.size}`)
+        .header('Content-Length', range.end - range.start + 1)
+        .send(fs.createReadStream(build.artifactPath, { start: range.start, end: range.end }));
+    }
+    return reply.header('Content-Length', stat.size).send(fs.createReadStream(build.artifactPath));
   });
 
   /**
