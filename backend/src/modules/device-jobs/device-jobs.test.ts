@@ -174,5 +174,19 @@ describe.runIf(Boolean(uri))('device jobs (MongoDB)', () => {
       fs.rmSync(dir, { recursive: true, force: true });
     }
   });
+
+  it('lets anyone with the role list installed apps without holding the phone, even during a run, and keeps a long list whole', async () => {
+    await phone({ lock: { heldBy: 'someone-else', sessionId: 'r', acquiredAt: new Date(), reason: 'execution:r' }, status: 'in-use' });
+    const listed = await create({ action: { kind: 'list_packages' } });
+    if ('dryRun' in listed) throw new Error('unexpected dry run');
+    // A control action on the same phone is still refused.
+    await expect(create()).rejects.toMatchObject({ code: 'DEVICE_BUSY' });
+
+    await claimNextJob('host-a');
+    const many = JSON.stringify(Array.from({ length: 300 }, (_, i) => ({ packageName: `com.example.app${i}`, versionCode: String(i) })));
+    const done = await reportDeviceJob(String(listed.job._id), 'host-a', { status: 'succeeded', output: many });
+    expect(done.output).toBe(many);
+    expect(JSON.parse(done.output ?? '[]')).toHaveLength(300);
+  });
 });
 

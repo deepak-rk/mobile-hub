@@ -53,7 +53,15 @@ export const deviceActionSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('reconnect') }),
   // `pm clear`: the app's data and caches, as if freshly installed (the app itself stays).
   z.object({ kind: z.literal('clear_app'), packageName: z.string().regex(PACKAGE_NAME, 'not an Android package name') }),
+  // Read-only: the apps a user installed (not system apps), with version codes, as JSON in the job output.
+  z.object({ kind: z.literal('list_packages') }),
 ]);
+
+/**
+ * Actions that only read the device. They need no lock and may run while a
+ * test or an install uses the phone: they change nothing it depends on.
+ */
+export const READ_ONLY_ACTIONS: ReadonlySet<string> = new Set(['list_packages']);
 
 export type DeviceAction = z.infer<typeof deviceActionSchema>;
 
@@ -78,6 +86,8 @@ export function describeAction(action: DeviceAction): string {
       return 'reconnect adb';
     case 'clear_app':
       return `clear app data of ${action.packageName}`;
+    case 'list_packages':
+      return 'list installed apps';
   }
 }
 

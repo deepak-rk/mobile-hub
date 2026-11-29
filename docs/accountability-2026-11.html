@@ -138,7 +138,7 @@ const R=[
 [2,'Rule','Remote install/readiness state round-trips to its agent or is unknown','F','cb5aea4: progress reports matched by udid alone landed on the target of another host; now host + udid'],
 [2,'Rule','Every terminal endpoint handles status:error (Lesson 53)','P','report bodies accept error (install-runs.routes.ts)'],
 [2,'Queues','download / install / uninstall pulls','P','Install and uninstall targets'],
-[2,'Queues','verify-requests (list installed bundles)','G','Not built; recorded in plan §9'],
+[2,'Queues','verify-requests (list installed bundles)','F','Done 2026-11-29: read-only list_packages device job (no lock needed, allowed during a run): pm list packages -3 with version codes; a failed check is unknown, never none; device page: Check installed apps'],
 [2,'Queues','setup, screenshot, reboot, reconnect, device-state pulls','P','2026-11-29: screenshot (PNG uploaded to the job, served to signed-in users only, swept after 24 h), reconnect (read back with get-state), clear app data (pm clear, Failed read as failure), reboot earlier. Post-install setup and simulator device state not built'],
 [2,'Queues','deploy-requests','G','No deploy'],
 [2,'Hub→agent','Direct hub→agent calls: 2 s timeout + negative cache','N','Pull model only; hub never dials agents'],

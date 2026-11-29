@@ -3,7 +3,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { env } from '../../config/env';
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from '../../common/errors/app-error';
-import { describeAction, type DeviceAction } from '../../common/device-actions';
+import { describeAction, READ_ONLY_ACTIONS, type DeviceAction } from '../../common/device-actions';
 import { resolveDevice } from '../devices/devices.service';
 import { deviceKey, getActiveInstallDeviceKeys } from '../device-installs/install-runs.service';
 import { Host } from '../hosts/host.model';
@@ -14,6 +14,7 @@ export const CLAIM_TIMEOUT_MS = 60_000;
 /** A claimed job the agent has not reported back on in this long is timed out (its late result is still kept). */
 export const RUN_TIMEOUT_MS = 60_000;
 const MAX_TEXT = 2000;
+const MAX_LIST_TEXT = 64_000;
 
 // Wakes an agent waiting in `waitForJob` the moment a job for its host is
 // queued. In-process only: with several hub instances a waiting agent on
@@ -63,14 +64,17 @@ export async function createDeviceJob(input: CreateDeviceJobInput): Promise<Crea
   if (device.status === 'offline' || device.status === 'unreachable') {
     throw new ConflictError('The device is not connected.', 'DEVICE_OFFLINE');
   }
-  if (device.lock?.reason?.startsWith('execution:')) {
-    throw new ConflictError('A test run is using this device.', 'DEVICE_BUSY');
-  }
-  if (!device.lock || device.lock.heldBy !== input.userId) {
-    throw new ConflictError('Take the device (lock it) before controlling it.', 'DEVICE_NOT_HELD');
-  }
-  if ((await getActiveInstallDeviceKeys()).has(deviceKey(device.machineId, device.udid))) {
-    throw new ConflictError('An install is in progress on this device.', 'DEVICE_BUSY');
+  // A read-only action changes nothing a run or an install depends on.
+  if (!READ_ONLY_ACTIONS.has(input.action.kind)) {
+    if (device.lock?.reason?.startsWith('execution:')) {
+      throw new ConflictError('A test run is using this device.', 'DEVICE_BUSY');
+    }
+    if (!device.lock || device.lock.heldBy !== input.userId) {
+      throw new ConflictError('Take the device (lock it) before controlling it.', 'DEVICE_NOT_HELD');
+    }
+    if ((await getActiveInstallDeviceKeys()).has(deviceKey(device.machineId, device.udid))) {
+      throw new ConflictError('An install is in progress on this device.', 'DEVICE_BUSY');
+    }
   }
 
   if (input.dryRun) {
@@ -134,7 +138,8 @@ export interface DeviceJobReport {
  * timed out or interrupted (marked `late`): the action did happen, and the
  * record should say so. A repeat of the same final report is a no-op.
  */
-export async function reportDeviceJob(id: string, machineId: string | null, report: DeviceJobReport): Promise<IDeviceJob> {
+export async function reportDeviceJob(id: string, machineId: string | null, reported: DeviceJobReport): Promise<IDeviceJob> {
+  let report = reported;
   const job = await DeviceJob.findById(id);
   if (!job) throw new NotFoundError('Device job not found');
   if (machineId && job.machineId !== machineId) {
@@ -146,12 +151,18 @@ export async function reportDeviceJob(id: string, machineId: string | null, repo
   }
   if (job.status === 'queued') throw new ConflictError('This job was never claimed.', 'NOT_CLAIMED');
 
+  // A package list is JSON: cut short it would be unreadable, so it gets
+  // room, and a list past even that fails with the reason instead.
+  const limit = job.action.kind === 'list_packages' ? MAX_LIST_TEXT : MAX_TEXT;
+  if (report.output && report.output.length > limit && job.action.kind === 'list_packages') {
+    report = { status: 'failed', error: `The package list was larger than ${limit} characters.` };
+  }
   const updated = await DeviceJob.findOneAndUpdate(
     { _id: job._id, status: job.status },
     {
       $set: {
         status: report.status,
-        output: report.output?.slice(0, MAX_TEXT) ?? null,
+        output: report.output?.slice(0, limit) ?? null,
         error: report.error?.slice(0, MAX_TEXT) ?? null,
         late: job.status !== 'running',
         endedAt: new Date(),

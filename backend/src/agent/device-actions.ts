@@ -1,6 +1,7 @@
 import { execFile } from 'child_process';
 import { promisify } from 'util';
 import { ANDROID_KEYCODES, type DeviceAction } from '../common/device-actions';
+import { parsePackageList } from './installer';
 
 const run = promisify(execFile);
 type Runner = (command: string, args: string[], options: { timeout: number }) => Promise<{ stdout: string; stderr: string }>;
@@ -147,6 +148,13 @@ export async function runDeviceAction(udid: string, action: DeviceAction, deps: 
           await sleep(1000);
         }
         return { status: 'failed', error: `The device did not come back within ${RECONNECT_WAIT_MS / 1000} s of reconnecting.` };
+      }
+      case 'list_packages': {
+        // -3: apps a user installed, not the system image. A failure here is
+        // "unknown", never "nothing installed" (the job fails with the reason).
+        const out = await shell('pm', 'list', 'packages', '-3', '--show-versioncode');
+        const packages = [...parsePackageList(out)].map(([packageName, versionCode]) => ({ packageName, versionCode }));
+        return { status: 'succeeded', output: JSON.stringify(packages) };
       }
       case 'clear_app': {
         // Newer Android exits non-zero on failure, older exits 0; either way the answer is on stdout.

@@ -416,7 +416,7 @@ describe('staggered capture starts', () => {
       started.push({ udid: opts.deviceUdid, at: Date.now() });
       return realStart(opts);
     };
-    const staggered = new StreamingService(source, undefined, 120);
+    const staggered = new StreamingService(source, undefined, 300);
     const attach = (machineId: string, deviceUdid: string) =>
       staggered.addViewer({ machineId, deviceUdid, protocol: 'mjpeg', viewerId: `v-${deviceUdid}`, onFrame: () => {} });
     vi.spyOn(StreamSession, 'findOneAndUpdate').mockResolvedValue({} as never);
@@ -424,9 +424,11 @@ describe('staggered capture starts', () => {
 
     await Promise.all([attach('h1', 'a'), attach('h1', 'b'), attach('h1', 'c'), attach('h2', 'd')]);
     const at = (u: string) => started.find((s) => s.udid === u)!.at;
-    expect(at('b') - at('a')).toBeGreaterThanOrEqual(110);
-    expect(at('c') - at('b')).toBeGreaterThanOrEqual(110);
-    expect(Math.abs(at('d') - at('a'))).toBeLessThan(100); // another host is not held back
+    // Lower bounds only (a timer never fires much early; under load it can fire late).
+    expect(at('b') - at('a')).toBeGreaterThanOrEqual(290);
+    expect(at('c') - at('b')).toBeGreaterThanOrEqual(290);
+    // Another host is not queued behind h1: it starts before h1's second slot.
+    expect(at('d')).toBeLessThan(at('b'));
     await staggered.shutdown();
   });
 

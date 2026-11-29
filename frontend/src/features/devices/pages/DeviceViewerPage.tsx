@@ -14,6 +14,7 @@ import { icons, iconSize } from '@/lib/icons';
 import { formatRelative, shortId } from 'ts-format-utils';
 import { useDevice, useDeviceAction } from '../api/devices.api';
 import { RemoteControls } from '../components/RemoteControls';
+import { InstalledOnDevice } from '../components/InstalledOnDevice';
 import { canControl } from '../lib/remoteControl';
 import { LockControls } from '../components/LockControls';
 import { DeviceStream, StreamStopButton } from '../components/DeviceStream';
@@ -28,7 +29,7 @@ export function DeviceViewerPage() {
   // host's emulator-5554) can exist on several. Optional so old links still work.
   const [searchParams] = useSearchParams();
   const { data: device, isPending, error, refetch } = useDevice(udid, searchParams.get('machineId') || undefined);
-  const { user } = useAuth();
+  const { user, can } = useAuth();
   const model = device ? modelDetail(device) : null;
   const send = useDeviceAction(udid ?? '', device?.machineId);
   const controllable = device ? canControl(device, user?.id) : false;
@@ -67,6 +68,17 @@ export function DeviceViewerPage() {
                       <span className={styles.panelTitle}>Control</span>
                     </div>
                     <RemoteControls device={device} send={send} />
+                  </CardBody>
+                </Card>
+              ) : null}
+
+              {can('operator', 'admin') && device.platform === 'android' && device.status !== 'offline' && device.status !== 'unreachable' ? (
+                <Card>
+                  <CardBody>
+                    <div className={styles.panelHead}>
+                      <span className={styles.panelTitle}>On the device</span>
+                    </div>
+                    <InstalledOnDevice device={device} />
                   </CardBody>
                 </Card>
               ) : null}

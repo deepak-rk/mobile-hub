@@ -166,3 +166,27 @@ describe('screenshot, reconnect, clear app data', () => {
   });
 });
 
+describe('list_packages', () => {
+  it('lists the apps a user installed with version codes, as JSON', async () => {
+    const calls: string[] = [];
+    const runFn = (_c: string, args: string[]) => {
+      calls.push(args.join(' '));
+      return Promise.resolve({ stdout: 'package:com.example.app versionCode:42\npackage:org.other versionCode:7\n', stderr: '' });
+    };
+    const out = await runDeviceAction('d1', { kind: 'list_packages' }, { runFn });
+    expect(calls).toEqual(['-s d1 shell pm list packages -3 --show-versioncode']);
+    expect(out.status).toBe('succeeded');
+    expect(JSON.parse(out.output ?? '')).toEqual([
+      { packageName: 'com.example.app', versionCode: '42' },
+      { packageName: 'org.other', versionCode: '7' },
+    ]);
+  });
+
+  it('fails (unknown), never reports an empty list, when the device cannot be asked', async () => {
+    const runFn = () => Promise.reject(Object.assign(new Error('device offline'), { stderr: 'error: device offline' }));
+    const out = await runDeviceAction('d1', { kind: 'list_packages' }, { runFn });
+    expect(out.status).toBe('failed');
+    expect(out.output).toBeUndefined();
+  });
+});
+

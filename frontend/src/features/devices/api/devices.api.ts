@@ -126,7 +126,8 @@ export type DeviceAction =
   | { kind: 'reboot' }
   | { kind: 'screenshot' }
   | { kind: 'reconnect' }
-  | { kind: 'clear_app'; packageName: string };
+  | { kind: 'clear_app'; packageName: string }
+  | { kind: 'list_packages' };
 
 export interface DeviceJob {
   _id: string;
