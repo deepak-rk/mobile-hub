@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { memoryUse, protocolState } from './hostMetrics';
+import { memoryUse, protocolState, versionState } from './hostMetrics';
 
 const diag = { diskFreeBytes: null, diskTotalBytes: null, nodeVersion: null };
 
@@ -24,5 +24,19 @@ describe('protocolState', () => {
     expect(protocolState(null, 1)).toBe('unknown');
     expect(protocolState(undefined, 1)).toBe('unknown');
     expect(protocolState(1, undefined)).toBe('unknown');
+  });
+});
+
+describe('versionState', () => {
+  it('compares x.y.z numerically, not as text', () => {
+    expect(versionState('0.1.0', '0.1.0')).toBe('match');
+    expect(versionState('0.9.0', '0.10.0')).toBe('agent-older');
+    expect(versionState('1.0.0', '0.10.3')).toBe('agent-newer');
+    expect(versionState('v0.2.0', '0.2.0')).toBe('match');
+  });
+  it('is unknown when either side is missing or not a version', () => {
+    expect(versionState(undefined, '0.1.0')).toBe('unknown');
+    expect(versionState('0.1.0', undefined)).toBe('unknown');
+    expect(versionState('unknown', '0.1.0')).toBe('unknown');
   });
 });

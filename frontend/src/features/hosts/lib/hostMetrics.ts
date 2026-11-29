@@ -10,6 +10,24 @@ export function memoryUse(diagnostics: NonNullable<Host['diagnostics']>): { used
   return { usedPercent, label: `Memory ${formatBytes(free)} free of ${formatBytes(total)}` };
 }
 
+export type VersionState = 'match' | 'agent-older' | 'agent-newer' | 'unknown';
+
+function parts(version: string): number[] | null {
+  const m = /^v?(\d+)\.(\d+)\.(\d+)/.exec(version.trim());
+  return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : null;
+}
+
+/** Agent version against the hub's (both ship from the same package). Unknown when either is missing or not x.y.z. */
+export function versionState(agent: string | null | undefined, hub: string | null | undefined): VersionState {
+  const a = agent ? parts(agent) : null;
+  const h = hub ? parts(hub) : null;
+  if (!a || !h) return 'unknown';
+  for (let i = 0; i < 3; i++) {
+    if (a[i] !== h[i]) return a[i] < h[i] ? 'agent-older' : 'agent-newer';
+  }
+  return 'match';
+}
+
 export type ProtocolState = 'match' | 'agent-older' | 'agent-newer' | 'unknown';
 
 /** Unknown when either side did not say: an agent or hub that predates the field. */

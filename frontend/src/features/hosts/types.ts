@@ -30,6 +30,8 @@ export interface Host {
   protocolVersion?: number | null;
   /** The hub's own contract version, sent with the list. Absent on older hubs. */
   hubProtocolVersion?: number;
+  /** The hub's own version, sent with the list. Absent on older hubs. */
+  hubVersion?: string;
   /** Live counts on this host, composed by the hub at request time — not stored on the host document. */
   activity: {
     runs: number;
@@ -37,6 +39,17 @@ export interface Host {
     installs: number;
     uninstalls: number;
   };
+}
+
+/** The hub as a host (`GET /api/hosts/hub`): it runs executions itself but is not an agent. */
+export interface HubHost {
+  machineId: string;
+  version: string;
+  protocolVersion: number;
+  os: string;
+  startedAt: string;
+  diagnostics: NonNullable<Host['diagnostics']>;
+  activity: { runs: number };
 }
 
 /**

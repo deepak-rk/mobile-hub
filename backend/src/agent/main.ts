@@ -1,4 +1,5 @@
 import * as os from 'os';
+import { PACKAGE_VERSION } from '../common/version';
 import { z } from 'zod';
 import * as dotenv from 'dotenv';
 import { DeviceAgent } from './agent';
@@ -83,7 +84,7 @@ async function main(): Promise<void> {
     machineId,
     hostname: os.hostname(),
     os: hostOs(),
-    agentVersion: process.env.npm_package_version ?? '0.1.0',
+    agentVersion: PACKAGE_VERSION,
     capabilities: {
       maxDevices: env.AGENT_MAX_DEVICES,
       // adb-based discovery is Android-only; iOS needs an adapter that

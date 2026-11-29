@@ -2,6 +2,10 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import Fastify from 'fastify';
 import { hostsRoutes } from './hosts.routes';
 import { streamingService } from '../streaming/streaming.service';
+import * as executionService from '../execution/execution.service';
+import { env } from '../../config/env';
+import { PACKAGE_VERSION } from '../../common/version';
+import { AGENT_PROTOCOL_VERSION } from '../../common/agent-protocol';
 
 /**
  * POST /stream-frame relays an agent-captured frame straight into the viewer
@@ -22,6 +26,33 @@ const url = '/stream-frame?machineId=host-a&deviceUdid=emulator-5554&protocol=mj
 
 afterEach(() => {
   vi.restoreAllMocks();
+});
+
+describe('GET /hub', () => {
+  it('describes the hub as a host: id, version, protocol, its own stats and its active runs', async () => {
+    const count = vi.spyOn(executionService, 'getActiveRunCountForExecutor').mockResolvedValue(2);
+    const app = await buildApp();
+
+    const res = await app.inject({ method: 'GET', url: '/hub' });
+
+    expect(res.statusCode).toBe(200);
+    const body = res.json<{
+      machineId: string;
+      version: string;
+      protocolVersion: number;
+      activity: { runs: number };
+      diagnostics: { cpuCount: number; memTotalBytes: number };
+    }>();
+    expect(body.machineId).toBe(env.HUB_MACHINE_ID);
+    expect(body.version).toBe(PACKAGE_VERSION);
+    expect(body.version).toMatch(/^\d+\.\d+\.\d+/);
+    expect(body.protocolVersion).toBe(AGENT_PROTOCOL_VERSION);
+    expect(body.activity).toEqual({ runs: 2 });
+    expect(count).toHaveBeenCalledWith(env.HUB_MACHINE_ID);
+    expect(body.diagnostics.cpuCount).toBeGreaterThan(0);
+    expect(body.diagnostics.memTotalBytes).toBeGreaterThan(0);
+    await app.close();
+  });
 });
 
 describe('POST /stream-frame', () => {

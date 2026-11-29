@@ -12,10 +12,13 @@ import {
   reachableAgentHost,
 } from './hosts.service';
 import { AGENT_PROTOCOL_VERSION } from '../../common/agent-protocol';
+import { PACKAGE_VERSION } from '../../common/version';
+import { env } from '../../config/env';
+import { collectDiagnostics, createCpuSampler } from '../../agent/diagnostics';
 import { requireAgentToken, AGENT_TRAFFIC_LOG_LEVEL } from '../agent-auth/agent-auth';
 import { getPendingInstallsForMachine, getActiveInstallCountForMachine } from '../device-installs/install-runs.service';
 import { getPendingUninstallsForMachine, getActiveUninstallCountForMachine } from '../device-installs/uninstall-runs.service';
-import { getActiveRunCountForMachine } from '../execution/execution.service';
+import { getActiveRunCountForExecutor, getActiveRunCountForMachine } from '../execution/execution.service';
 import {
   getActiveStreamCountForMachine,
   getDesiredStreamCapturesForMachine,
@@ -79,13 +82,35 @@ async function getActivityForMachine(machineId: string) {
 }
 
 export const hostsRoutes: FastifyPluginAsync = async (app) => {
+  // The hub is a host too (it runs executions itself), but not an agent: it
+  // sends no heartbeat, so its own stats are read here on request. The CPU
+  // sampler is primed now, so the first request already has an interval.
+  const sampleHubCpu = createCpuSampler();
+  sampleHubCpu();
+  const hubStartedAt = new Date().toISOString();
+
+  app.get('/hub', async () => ({
+    machineId: env.HUB_MACHINE_ID,
+    version: PACKAGE_VERSION,
+    protocolVersion: AGENT_PROTOCOL_VERSION,
+    os: process.platform,
+    startedAt: hubStartedAt,
+    diagnostics: await collectDiagnostics(sampleHubCpu),
+    activity: { runs: await getActiveRunCountForExecutor(env.HUB_MACHINE_ID) },
+  }));
+
   app.get('/', async () => {
     const hosts = await listHosts();
     return Promise.all(
       hosts.map(async (host) => {
         const activity = await getActivityForMachine(host.machineId);
         // The hub's own protocol version rides along so the Hosts page can flag an agent that differs.
-        return { ...(host.toObject() as Record<string, unknown>), activity, hubProtocolVersion: AGENT_PROTOCOL_VERSION };
+        return {
+          ...(host.toObject() as Record<string, unknown>),
+          activity,
+          hubProtocolVersion: AGENT_PROTOCOL_VERSION,
+          hubVersion: PACKAGE_VERSION,
+        };
       }),
     );
   });

@@ -1291,6 +1291,14 @@ export async function getExecutionRun(id: string): Promise<IExecutionRun | null>
 }
 
 /** Runs currently in flight on this machine — for host diagnostics, not the run list itself. */
+/** Runs the given executor is working on now (the hub's own runs: `executor.machineId` = HUB_MACHINE_ID). */
+export async function getActiveRunCountForExecutor(machineId: string): Promise<number> {
+  return ExecutionRun.countDocuments({
+    'executor.machineId': machineId,
+    status: { $in: ['queued', 'preparing', 'running'] },
+  });
+}
+
 export async function getActiveRunCountForMachine(machineId: string): Promise<number> {
   return ExecutionRun.countDocuments({
     machineId,

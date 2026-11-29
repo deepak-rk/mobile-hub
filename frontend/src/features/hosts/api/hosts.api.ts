@@ -1,11 +1,20 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/services/api';
-import type { Host, HostAgentCredential } from '../types';
+import type { Host, HostAgentCredential, HubHost } from '../types';
 
 export function useHosts() {
   return useQuery({
     queryKey: ['hosts'],
     queryFn: async () => (await api.get<Host[]>('/hosts')).data,
+  });
+}
+
+/** The hub's own stats, refreshed every 10 s like a heartbeat would be. */
+export function useHub() {
+  return useQuery({
+    queryKey: ['hosts', 'hub'],
+    queryFn: async () => (await api.get<HubHost>('/hosts/hub')).data,
+    refetchInterval: 10_000,
   });
 }
 

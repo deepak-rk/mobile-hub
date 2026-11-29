@@ -16,13 +16,14 @@ import { StatusBadge } from '@/components/ui/StatusBadge';
 import { icons, iconSize } from '@/lib/icons';
 import { useAuth } from '@/features/auth/useAuth';
 import { formatBytes, formatRelative } from 'ts-format-utils';
-import { useHosts, useHostCredentials } from '../api/hosts.api';
+import { useHosts, useHostCredentials, useHub } from '../api/hosts.api';
 import { credentialFor } from '../lib/credentialFor';
 import { HostBlockControl } from '../components/HostBlockControl';
 import { IdConflictNotice } from '../components/IdConflictNotice';
 import { ProtocolNotice } from '../components/ProtocolNotice';
+import { VersionNotice } from '../components/VersionNotice';
 import { memoryUse } from '../lib/hostMetrics';
-import type { Host, HostAgentCredential } from '../types';
+import type { Host, HostAgentCredential, HubHost } from '../types';
 import styles from './HostsPage.module.css';
 
 const OS_LABEL: Record<string, string> = { darwin: 'macOS', linux: 'Linux', win32: 'Windows' };
@@ -89,6 +90,41 @@ function DiagnosticsPanel({ diagnostics }: { diagnostics: Host['diagnostics'] })
   );
 }
 
+/** The hub as a host: it runs executions itself, so its load matters as much as any agent's. */
+export function HubCard({ hub }: { hub: HubHost }) {
+  return (
+    <Card>
+      <CardBody>
+        <div className={styles.head}>
+          <span className={styles.hostIcon}>
+            <icons.host size={iconSize.control} aria-hidden="true" />
+          </span>
+          <span className={styles.name}>Hub</span>
+          <span className={styles.chip}>hub</span>
+        </div>
+        <Meta>
+          <span>{OS_LABEL[hub.os] ?? hub.os}</span>
+          <MetaSep />
+          <span>version {hub.version}</span>
+          <MetaSep />
+          <span>protocol {hub.protocolVersion}</span>
+          <MetaSep />
+          <span>up since {formatRelative(hub.startedAt)}</span>
+        </Meta>
+        {hub.activity.runs > 0 ? (
+          <div className={styles.platforms}>
+            <span className={styles.chip}>{pluralize(hub.activity.runs, 'run')} on the hub</span>
+          </div>
+        ) : null}
+        <DiagnosticsPanel diagnostics={hub.diagnostics} />
+        <div className={styles.footer}>
+          <Mono>{hub.machineId}</Mono>
+        </div>
+      </CardBody>
+    </Card>
+  );
+}
+
 /** Admin-only row — only ever rendered behind a `can('admin')` check. */
 function CredentialHealth({ credentials, machineId }: { credentials: HostAgentCredential[] | undefined; machineId: string }) {
   const cred = credentialFor(credentials, machineId);
@@ -122,6 +158,8 @@ export function HostsPage() {
   // enforces — `enabled: isAdmin` keeps this from ever being requested for a
   // signed-out or non-admin visitor.
   const { data: credentials } = useHostCredentials(isAdmin);
+  // Shown above the agents whatever their state; a failed fetch just leaves it out.
+  const { data: hub } = useHub();
 
   return (
     <Page>
@@ -129,6 +167,12 @@ export function HostsPage() {
         title="Hosts"
         subtitle="Machines running a Mobile Hub agent. A host that stops sending heartbeats is marked offline automatically."
       />
+
+      {hub ? (
+        <div className={styles.hubRow}>
+          <HubCard hub={hub} />
+        </div>
+      ) : null}
 
       <QueryBoundary
         isPending={isPending}
@@ -170,6 +214,7 @@ export function HostsPage() {
 
                 <IdConflictNotice conflict={host.idConflict ?? null} />
                 <ProtocolNotice agent={host.protocolVersion} hub={host.hubProtocolVersion} />
+                <VersionNotice agent={host.agentVersion} hub={host.hubVersion} />
                 <ActivityChips activity={host.activity} />
                 <DiagnosticsPanel diagnostics={host.diagnostics} />
 
