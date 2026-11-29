@@ -1,5 +1,7 @@
 import { Link } from 'react-router-dom';
-import { Button, Card, CardBody, EmptyState, QueryBoundary } from 'react-design-kit';
+import { Button, Card, CardBody, EmptyState, QueryBoundary, Table, Tbody, Td, Th, Thead, Tr } from 'react-design-kit';
+import { ViewToggle } from '@/components/ui/ViewToggle';
+import { useViewPreference } from '@/lib/useViewPreference';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { icons } from '@/lib/icons';
 import { formatRelative } from 'ts-format-utils';
@@ -21,6 +23,7 @@ export function StatusBoard({ project }: { project: string }) {
   const clear = useClearStuck(project);
   const { can } = useAuth();
   const groups = data?.groups ?? [];
+  const [view, setView] = useViewPreference('board');
 
   return (
     <QueryBoundary
@@ -36,20 +39,85 @@ export function StatusBoard({ project }: { project: string }) {
         />
       }
     >
-      {can('operator', 'admin') ? (
-        <div className={styles.actions}>
-          <Button size="sm" variant="secondary" disabled={clear.isPending} onClick={() => clear.mutate()}>
-            Clear stuck
-          </Button>
-          {clear.data ? (
-            <span role="status" className={styles.note}>
-              {clear.data.cleared === 0 ? 'Nothing was stuck.' : `${clear.data.cleared} reset to not run.`}
-            </span>
-          ) : null}
+      <div className={styles.actions}>
+        <ViewToggle mode={view} onChange={setView} label="Board view" />
+        {can('operator', 'admin') ? (
+          <>
+            <Button size="sm" variant="secondary" disabled={clear.isPending} onClick={() => clear.mutate()}>
+              Clear stuck
+            </Button>
+            {clear.data ? (
+              <span role="status" className={styles.note}>
+                {clear.data.cleared === 0 ? 'Nothing was stuck.' : `${clear.data.cleared} reset to not run.`}
+              </span>
+            ) : null}
+          </>
+        ) : null}
+      </div>
+
+      {view === 'table' ? (
+        <div className={styles.tableWrap}>
+          <Table>
+            <Thead>
+              <Tr>
+                <Th>Group</Th>
+                <Th>Feature</Th>
+                <Th>Scenario</Th>
+                <Th>Status</Th>
+                <Th>Last {HISTORY_SHOWN}</Th>
+                <Th>Last run</Th>
+              </Tr>
+            </Thead>
+            <Tbody>
+              {groups.flatMap((g) =>
+                g.features.flatMap((f) =>
+                  f.scenarios.map((s) => (
+                    <Tr key={`${g.platform}:${g.variant ?? ''}:${s.testId}`}>
+                      <Td>
+                        {g.platform}
+                        {g.variant ? ` · ${g.variant}` : ''}
+                      </Td>
+                      <Td>
+                        <span className={styles.cellCap} title={f.spec}>
+                          {f.spec}
+                        </span>
+                      </Td>
+                      <Td>
+                        <span className={styles.cellCap} title={s.title}>
+                          {s.title}
+                        </span>
+                      </Td>
+                      <Td>
+                        <StatusBadge status={boardBadge(s.status)} />
+                      </Td>
+                      <Td>
+                        <span className={styles.history} aria-label={`Last ${Math.min(s.history.length, HISTORY_SHOWN)} results`}>
+                          {s.history.slice(-HISTORY_SHOWN).map((h, i) => (
+                            <Link
+                              key={`${h.runId}-${i}`}
+                              to={`/execution/${h.runId}`}
+                              className={`${styles.dot} ${h.status === 'completed' ? styles.dotPass : styles.dotFail}`}
+                              title={`${h.status === 'completed' ? 'Completed' : 'Failed'} ${formatRelative(h.at)}`}
+                              aria-label={`${h.status} ${formatRelative(h.at)}`}
+                            />
+                          ))}
+                        </span>
+                      </Td>
+                      <Td>
+                        <Link to={`/execution/${s.runId}`} className={styles.lastRun}>
+                          {formatRelative(s.updatedAt)}
+                        </Link>
+                      </Td>
+                    </Tr>
+                  )),
+                ),
+              )}
+            </Tbody>
+          </Table>
         </div>
       ) : null}
 
-      {groups.map((g) => (
+      {view === 'table' ? null : groups.map((g) => (
         <Card key={`${g.platform}:${g.variant ?? ''}`}>
           <CardBody>
             <div className={styles.groupHead}>

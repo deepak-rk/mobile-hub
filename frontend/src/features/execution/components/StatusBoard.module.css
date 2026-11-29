@@ -96,3 +96,16 @@
   color: var(--text-tertiary);
   white-space: nowrap;
 }
+
+.tableWrap {
+  overflow-x: auto;
+}
+
+.cellCap {
+  display: inline-block;
+  max-width: 36ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: bottom;
+}

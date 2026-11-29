@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
+import userEvent from '@testing-library/user-event';
 import { StatusBoard } from './StatusBoard';
 import type { StatusTree } from '../api/execution.api';
 
@@ -53,4 +54,17 @@ describe('StatusBoard', () => {
     expect(screen.getByLabelText('Last 2 results').querySelectorAll('a')).toHaveLength(2);
     expect(screen.getByRole('button', { name: 'Clear stuck' })).toBeInTheDocument();
   });
+
+  it('switches to a table with one row per scenario, keeping status, history and the run link', async () => {
+    window.localStorage.clear();
+    render(<MemoryRouter><StatusBoard project="demo" /></MemoryRouter>);
+    await userEvent.click(screen.getByRole('button', { name: 'Table' }));
+    const rows = screen.getAllByRole('row');
+    expect(rows).toHaveLength(3); // header + two scenarios
+    expect(rows[1]).toHaveTextContent('android · eu');
+    expect(rows[1]).toHaveTextContent('Signs in');
+    expect(screen.getAllByLabelText(/Last \d+ results/)).toHaveLength(2);
+    window.localStorage.clear();
+  });
 });
+
