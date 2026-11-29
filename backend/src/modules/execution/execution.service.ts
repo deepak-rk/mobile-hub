@@ -81,6 +81,9 @@ export interface TriggerExecutionInput {
   rerun?: { of: string; scope: 'all' | 'failed'; tests: string[]; comment: string | null };
   /** Queue it even when an identical run is already queued or running. */
   allowDuplicate?: boolean;
+  /** Set by the scheduler; a rerun is recognised from `rerun`, anything else is manual. */
+  source?: 'schedule';
+  scheduleId?: string;
 }
 
 export class DuplicateRunError extends ConflictError {
@@ -205,6 +208,8 @@ export async function triggerExecutionRun(
     suite: input.suite,
     triggeredBy: input.triggeredBy,
     executor: { kind: 'hub', machineId: env.HUB_MACHINE_ID },
+    source: input.source ?? (input.rerun ? 'rerun' : 'manual'),
+    scheduleId: input.scheduleId ?? null,
     rerun: input.rerun ?? null,
     status: 'queued',
     stages: [

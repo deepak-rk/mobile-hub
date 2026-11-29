@@ -54,3 +54,18 @@
   white-space: nowrap;
   vertical-align: bottom;
 }
+
+.reason {
+  display: block;
+  max-width: 260px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.85em;
+  color: var(--color-danger, #b3261e);
+}
+
+.source {
+  font-size: 0.85em;
+  text-transform: capitalize;
+}

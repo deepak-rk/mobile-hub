@@ -23,6 +23,9 @@ export interface ExecutionRun {
    * test_assertion, dependency_install_failed). Null on a pass and on older runs.
    */
   errorClass?: string | null;
+  /** Absent on runs from before it existed: see `runSource`. */
+  source?: 'manual' | 'schedule' | 'rerun' | null;
+  scheduleId?: string | null;
   suite: string;
   triggeredBy: string;
   status: RunStatus;

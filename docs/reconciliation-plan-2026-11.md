@@ -225,6 +225,8 @@ Three of these are features with no equivalent anywhere in this plan or in `docs
 17. **Short run ids as the primary handle** (`84185`) with the full id available but not shown.
 18. **Code-version and toolchain-version tables with a "sync all" action.** This is the UI for the agent self-update / deploy gap already recorded in §9 items 11 and in the accountability page as `Agent self-update`, `Tarball installer`, `deploy-requests`. Worth noting the reference has the *screen* and not the mechanism either — both tables render "no agents have reported version info yet".
 
+**Done 2026-11-29:** items 3 (run-health strip), 4 (installed builds on the card; both from one `GET /api/devices/overview`), 5 (result bar + failure reason), 6 (`source` on every new run: manual / schedule / rerun) and 17 (short run ids).
+
 ### 10.4 What the screens confirm we already got right
 
 - A run showing **"started 2397m ago" while still `Running`** is a 40-hour run nothing reaped. `EXECUTION_MAX_RUN_MINUTES` (§2 item 6) is the fix, and the reference is live evidence of the failure it prevents.

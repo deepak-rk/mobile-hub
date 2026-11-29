@@ -271,6 +271,29 @@ describe('triggerExecutionRun: project platforms and variants', () => {
     });
   });
 
+  it('records where the run came from: manual by default, rerun from `rerun`, schedule with its id', async () => {
+    const create = vi.spyOn(ExecutionRun, 'create').mockResolvedValue(fakeRunDoc() as never);
+    vi.spyOn(devicesService, 'acquireLock').mockResolvedValue(null);
+    const base = { ...baseInput, project: 'plain', run: runCmd };
+    await triggerExecutionRun(base, projects.plain.automation, undefined, projects.plain);
+    await triggerExecutionRun(
+      { ...base, rerun: { of: new Types.ObjectId().toString(), scope: 'all', tests: [], comment: null } },
+      projects.plain.automation,
+      undefined,
+      projects.plain,
+    );
+    await triggerExecutionRun({ ...base, source: 'schedule', scheduleId: 's1', allowDuplicate: true }, projects.plain.automation, undefined, projects.plain);
+    const sources = create.mock.calls.map((c) => {
+      const doc = c[0] as { source: string; scheduleId: string | null };
+      return [doc.source, doc.scheduleId];
+    });
+    expect(sources).toEqual([
+      ['manual', null],
+      ['rerun', null],
+      ['schedule', 's1'],
+    ]);
+  });
+
   it('stores a declared variant on the run', async () => {
     const create = vi.spyOn(ExecutionRun, 'create').mockResolvedValue(fakeRunDoc() as never);
     vi.spyOn(devicesService, 'acquireLock').mockResolvedValue(null);

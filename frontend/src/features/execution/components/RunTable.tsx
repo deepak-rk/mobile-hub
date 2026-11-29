@@ -5,11 +5,22 @@ import { Mono, Table, Tbody, Td, Th, Thead, Tr } from 'react-design-kit';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { formatDurationBetween, formatRelative } from 'ts-format-utils';
 import type { ExecutionRun } from '../types';
+import { failureReason, runSource, shortRunId } from '../lib/runPresentation';
+import { ResultBar } from './ResultBar';
 import styles from './RunTable.module.css';
 
 const columnHelper = createColumnHelper<ExecutionRun>();
 
 const columns = [
+  columnHelper.accessor('_id', {
+    header: 'Run',
+    enableSorting: false,
+    cell: (info) => (
+      <Link to={`/execution/${info.getValue()}`} className={styles.link} title={info.getValue()}>
+        <Mono>{shortRunId(info.getValue())}</Mono>
+      </Link>
+    ),
+  }),
   columnHelper.accessor('status', {
     header: 'Status',
     cell: (info) => {
@@ -22,6 +33,11 @@ const columns = [
           {run.status === 'queued' && run.queuePosition !== null ? (
             <span className={styles.queueNote} title={`Waiting for device ${run.deviceUdid}`}>
               #{run.queuePosition} waiting for device
+            </span>
+          ) : null}
+          {failureReason(run) ? (
+            <span className={styles.reason} title={failureReason(run) ?? undefined}>
+              {failureReason(run)}
             </span>
           ) : null}
         </div>
@@ -62,6 +78,16 @@ const columns = [
         {info.getValue()}
       </Mono>
     ),
+  }),
+  columnHelper.accessor((run) => run.testSummary?.total ?? -1, {
+    id: 'results',
+    header: 'Results',
+    cell: (info) => <ResultBar summary={info.row.original.testSummary} />,
+  }),
+  columnHelper.accessor((run) => runSource(run), {
+    id: 'source',
+    header: 'Source',
+    cell: (info) => <span className={styles.source}>{info.getValue()}</span>,
   }),
   columnHelper.accessor((run) => formatDurationBetween(run.startedAt, run.endedAt), {
     id: 'duration',

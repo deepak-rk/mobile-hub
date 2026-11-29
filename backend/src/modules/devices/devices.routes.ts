@@ -1,6 +1,7 @@
 import { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 import { acquireLock, getDevice, listDevices, releaseLock, renewLock, syncDevices } from './devices.service';
+import { getDeviceOverview } from './device-overview.service';
 import { requireAgentToken, AGENT_TRAFFIC_LOG_LEVEL } from '../agent-auth/agent-auth';
 import { assertHostNotBlocked, assertNoMachineIdConflict, fingerprintFrom } from '../hosts/hosts.service';
 import { deviceKey, getActiveInstallDeviceKeys } from '../device-installs/install-runs.service';
@@ -42,6 +43,9 @@ export const devicesRoutes: FastifyPluginAsync = async (app) => {
       activeInstall: installing.has(deviceKey(d.machineId, d.udid)),
     }));
   });
+
+  // Beside each card: the last 10 finished runs on the device and what is installed on it now.
+  app.get('/overview', async () => getDeviceOverview(10));
 
   app.post('/sync', { preHandler: requireAgentToken, logLevel: AGENT_TRAFFIC_LOG_LEVEL }, async (req) => {
     const body = syncBody.safeParse(req.body);

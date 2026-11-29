@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import type { DeviceOverview } from '../lib/overview';
 import { api } from '@/services/api';
 import { RETRY_WHILE_FAILING_MS } from '@/services/apiErrors';
 import type { Device } from '../types';
@@ -26,6 +27,15 @@ export function useDevices(filters: DeviceFilters = {}, options: { refetchInterv
     // recovers by itself instead of waiting for someone to press Retry.
     refetchInterval: (query) =>
       query.state.status === 'error' ? RETRY_WHILE_FAILING_MS : (options.refetchInterval ?? false),
+  });
+}
+
+/** Run health and installed builds for every device, refreshed with the list. */
+export function useDeviceOverview() {
+  return useQuery({
+    queryKey: ['devices', 'overview'],
+    queryFn: async () => (await api.get<DeviceOverview[]>('/devices/overview')).data,
+    refetchInterval: 30_000,
   });
 }
 

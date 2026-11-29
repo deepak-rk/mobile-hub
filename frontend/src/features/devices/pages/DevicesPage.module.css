@@ -192,3 +192,15 @@
 .lockLink:hover {
   text-decoration: underline;
 }
+
+.installed {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+  font-size: 0.85em;
+  color: var(--color-text-muted, #666);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}

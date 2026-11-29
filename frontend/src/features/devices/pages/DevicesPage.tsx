@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { RunHealthStrip } from '../components/RunHealthStrip';
+import type { DeviceOverview } from '../lib/overview';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   Button,
@@ -16,7 +18,7 @@ import {
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { icons, iconSize } from '@/lib/icons';
 import { formatRelative, shortId } from 'ts-format-utils';
-import { useDevices } from '../api/devices.api';
+import { useDeviceOverview, useDevices } from '../api/devices.api';
 import { formatApiError, isUnreachable } from '@/services/apiErrors';
 import { DeviceFilterBar } from '../components/DeviceFilterBar';
 import { FilterChips } from '../components/FilterChips';
@@ -72,8 +74,11 @@ export function DeviceCard({
   selected,
   selectionFull,
   onToggle,
+  overview,
 }: {
   device: Device;
+  /** Run health and installed builds; absent while loading or for a device with neither. */
+  overview?: DeviceOverview;
   selectable: boolean;
   selected: boolean;
   selectionFull: boolean;
@@ -135,6 +140,18 @@ export function DeviceCard({
 
       <LockLine device={device} />
 
+      {overview?.installed?.length ? (
+        <div className={styles.installed} title={overview.installed.map((b) => `${b.project} ${b.version ?? ''}`.trim()).join(', ')}>
+          <icons.build size={iconSize.dense} aria-hidden="true" />
+          {overview.installed
+            .slice(0, 2)
+            .map((b) => `${b.project}${b.version ? ` ${b.version}` : ''}`)
+            .join(', ')}
+          {overview.installed.length > 2 ? ` +${overview.installed.length - 2}` : ''}
+        </div>
+      ) : null}
+      <RunHealthStrip runs={overview?.runHealth ?? []} />
+
       <div className={styles.footer}>
         <span className={styles.udid}>
           <span className={styles.footerLabel}>UDID</span>
@@ -192,6 +209,8 @@ export function DevicesPage() {
   // "Offline 0" whatever the real number). Same query as the unfiltered
   // list, so with no filter active this is one request, not two.
   const { data: allDevices } = useDevices();
+  const { data: overviewList } = useDeviceOverview();
+  const overviewByKey = new Map((overviewList ?? []).map((o) => [deviceKey({ machineId: o.machineId, udid: o.udid }), o]));
 
   // Selection lives here rather than in the URL: the multi-view *page* owns
   // the `udids` param, and mirroring it while still picking would leave two
@@ -335,6 +354,7 @@ export function DevicesPage() {
                 key={device._id}
                 device={device}
                 selected={selected.includes(deviceKey(device))}
+                overview={overviewByKey.get(deviceKey(device))}
                 {...cardProps}
               />
             ))}
@@ -355,6 +375,7 @@ export function DevicesPage() {
                   key={device._id}
                   device={device}
                   selected={selected.includes(deviceKey(device))}
+                  overview={overviewByKey.get(deviceKey(device))}
                   {...cardProps}
                 />
               ))}

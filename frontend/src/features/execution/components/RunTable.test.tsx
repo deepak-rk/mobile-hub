@@ -40,3 +40,21 @@ describe('RunTable selection', () => {
     expect(onToggleAll).toHaveBeenCalledWith(['a', 'b'], true);
   });
 });
+
+describe('RunTable columns', () => {
+  it('shows the short id, the failure reason, the result bar and the source', () => {
+    const r = {
+      ...run('6b0be819eb09872537e75737'),
+      errorClass: 'test_assertion',
+      stages: [{ name: 'execute', status: 'error', error: '1 test failed' }],
+      testSummary: { total: 4, passed: 3, failed: 1, broken: 0, skipped: 0 },
+      source: 'schedule',
+    } as unknown as ExecutionRun;
+    render(<RunTable runs={[r]} />, { wrapper: MemoryRouter });
+    expect(screen.getByRole('link', { name: 'e75737' })).toHaveAttribute('href', '/execution/6b0be819eb09872537e75737');
+    expect(screen.getByText('test assertion: 1 test failed')).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: '4 tests: 3 passed, 1 failed' })).toBeInTheDocument();
+    expect(screen.getByText('3/4')).toBeInTheDocument();
+    expect(screen.getByText('schedule')).toBeInTheDocument();
+  });
+});

@@ -9,6 +9,8 @@ export type ITestSummary = TestSummary;
 
 export type StageName = 'pulling' | 'restoring_cache' | 'installing' | 'app_preflight' | 'execute' | 'collecting';
 export type StageStatus = 'pending' | 'running' | 'done' | 'error' | 'skipped';
+export type RunSource = 'manual' | 'schedule' | 'rerun';
+
 export type RunStatus = 'queued' | 'preparing' | 'running' | 'passed' | 'failed' | 'cancelled';
 
 /**
@@ -133,6 +135,10 @@ export interface IExecutionRun extends Document {
    * Null on runs that predate the field.
    */
   executor: { kind: 'hub' | 'agent'; machineId: string } | null;
+  /** Where the run came from. Older runs have none; read them as rerun when `rerun` is set, else manual. */
+  source: RunSource | null;
+  /** The schedule that fired it, when `source` is `schedule`. */
+  scheduleId: string | null;
   /**
    * Set when this run is a rerun: which run it repeats, and whether it reran
    * everything or only that run's failed tests (`tests` lists their ids).
@@ -273,6 +279,8 @@ const executionRunSchema = new Schema<IExecutionRun>(
     // run ends, read with the run, and never queried on its own.
     testSummary: { type: testSummarySchema, default: null },
     snapshot: { type: runSnapshotSchema, default: null },
+    source: { type: String, enum: ['manual', 'schedule', 'rerun'], default: null },
+    scheduleId: { type: String, default: null },
     executor: {
       type: new Schema(
         { kind: { type: String, enum: ['hub', 'agent'], required: true }, machineId: { type: String, required: true } },

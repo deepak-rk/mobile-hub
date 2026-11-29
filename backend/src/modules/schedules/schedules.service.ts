@@ -152,6 +152,8 @@ export function defaultFire(config: () => EffectiveConfig) {
           setup: resolveInstallCommand(automation) ?? undefined,
           run: resolveRunCommand(automation, s.target.suite),
           triggeredBy: s.createdBy,
+          source: 'schedule',
+          scheduleId: String(s._id),
         },
         automation,
         cfg.appium,
