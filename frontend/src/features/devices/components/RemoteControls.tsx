@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { Button, Dialog } from 'react-design-kit';
 import type { ApiError } from '@/services/api';
-import { useDeviceAction, type DeviceAction } from '../api/devices.api';
+import { useDeviceAction, useJobScreenshot, type DeviceAction } from '../api/devices.api';
 import { KEYS, labelOf, lastResultText } from '../lib/remoteControl';
 import type { Device } from '../types';
 import styles from './RemoteControls.module.css';
@@ -14,6 +14,11 @@ import styles from './RemoteControls.module.css';
 export function RemoteControls({ device, send }: { device: Device; send: ReturnType<typeof useDeviceAction> }) {
   const [text, setText] = useState('');
   const [confirmReboot, setConfirmReboot] = useState(false);
+  const [clearPackage, setClearPackage] = useState('');
+  const [confirmClear, setConfirmClear] = useState(false);
+  const shotJob = send.data && send.data.status === 'succeeded' && send.data.action.kind === 'screenshot' ? send.data._id : null;
+  const shot = useJobScreenshot(shotJob);
+  const validPackage = /^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+$/.test(clearPackage);
   // From the mutation itself, so a tap on the live view is named too.
   const lastLabel = labelOf(send.variables);
 
@@ -51,6 +56,42 @@ export function RemoteControls({ device, send }: { device: Device; send: ReturnT
           Reboot
         </Button>
       </div>
+      <div className={styles.row} role="group" aria-label="Device tools">
+        <Button size="sm" variant="secondary" onClick={() => run({ kind: 'screenshot' })}>
+          Screenshot
+        </Button>
+        <Button size="sm" variant="secondary" onClick={() => run({ kind: 'reconnect' })}>
+          Reconnect adb
+        </Button>
+      </div>
+      <form
+        className={styles.row}
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (validPackage) setConfirmClear(true);
+        }}
+      >
+        <label className={styles.label} htmlFor={`clear-${device.udid}`}>
+          Clear app data
+        </label>
+        <input
+          id={`clear-${device.udid}`}
+          className={styles.input}
+          value={clearPackage}
+          placeholder="com.example.app"
+          autoComplete="off"
+          onChange={(e) => setClearPackage(e.target.value.trim())}
+          aria-invalid={clearPackage !== '' && !validPackage}
+        />
+        <Button size="sm" type="submit" variant="ghost" disabled={!validPackage}>
+          Clear
+        </Button>
+      </form>
+      {shot.data ? (
+        <a href={shot.data} target="_blank" rel="noreferrer" className={styles.shot}>
+          <img src={shot.data} alt={`Screenshot of ${device.name}`} />
+        </a>
+      ) : null}
       <form className={styles.row} onSubmit={onType}>
         <label className={styles.label} htmlFor={`type-${device.udid}`}>
           Type on the phone
@@ -108,6 +149,31 @@ export function RemoteControls({ device, send }: { device: Device; send: ReturnT
         }
       >
         The phone restarts and drops off the lab for a minute or two. Anything unsaved on it is lost.
+      </Dialog>
+
+      <Dialog
+        open={confirmClear}
+        onClose={() => setConfirmClear(false)}
+        title={`Clear ${clearPackage}?`}
+        actions={
+          <>
+            <Button size="sm" variant="ghost" onClick={() => setConfirmClear(false)}>
+              Cancel
+            </Button>
+            <Button
+              size="sm"
+              variant="destructive"
+              onClick={() => {
+                setConfirmClear(false);
+                run({ kind: 'clear_app', packageName: clearPackage });
+              }}
+            >
+              Clear data
+            </Button>
+          </>
+        }
+      >
+        Deletes the app&apos;s data, caches and sign-ins on {device.name}, as if freshly installed. The app itself stays installed. This cannot be undone.
       </Dialog>
     </div>
   );

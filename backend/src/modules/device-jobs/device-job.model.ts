@@ -21,6 +21,8 @@ export interface IDeviceJob extends Document {
   machineId: string;
   deviceUdid: string;
   action: DeviceAction;
+  /** A file the job produced (a screenshot), stored under EXECUTION_ARTIFACTS_DIR/device-jobs. */
+  artifact: { fileName: string; bytes: number; contentType: string } | null;
   status: DeviceJobStatus;
   requestedBy: string;
   idempotencyKey: string | null;
@@ -43,6 +45,7 @@ const deviceJobSchema = new Schema<IDeviceJob>(
     machineId: { type: String, required: true },
     deviceUdid: { type: String, required: true },
     action: { type: Schema.Types.Mixed, required: true },
+    artifact: { type: Schema.Types.Mixed, default: null },
     status: { type: String, enum: DEVICE_JOB_STATUSES, default: 'queued' },
     requestedBy: { type: String, required: true },
     idempotencyKey: { type: String, default: null },

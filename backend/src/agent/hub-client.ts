@@ -300,6 +300,18 @@ export class HubClient {
     return (await res.json()) as PendingDeviceJob;
   }
 
+  /** A screenshot (PNG) a device job produced; sent before the job's report. */
+  async uploadDeviceJobArtifact(jobId: string, bytes: Buffer): Promise<void> {
+    const path = `/api/device-jobs/${jobId}/artifact${this.hostQuery()}`;
+    const res = await fetch(`${this.baseUrl}${path}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/octet-stream', ...this.identityHeaders() },
+      body: bytes,
+      signal: AbortSignal.timeout(60_000),
+    });
+    if (!res.ok) throw new HubError(res.status, path, (await res.text().catch(() => '')) || res.statusText);
+  }
+
   async reportDeviceJob(jobId: string, outcome: { status: 'succeeded' | 'failed'; output?: string; error?: string }): Promise<void> {
     await this.post(`/api/device-jobs/${jobId}/report${this.hostQuery()}`, outcome);
   }

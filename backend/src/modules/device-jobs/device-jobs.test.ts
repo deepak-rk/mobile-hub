@@ -12,7 +12,13 @@ import {
   expireDeviceJobs,
   reportDeviceJob,
   waitForJob,
+  storeJobArtifact,
+  readJobArtifact,
 } from './device-jobs.service';
+import * as fs from 'fs';
+import * as os from 'os';
+import * as path from 'path';
+import { env } from '../../config/env';
 
 /**
  * Against a real MongoDB (MONGO_TEST_URI, a throwaway database dropped
@@ -137,4 +143,36 @@ describe.runIf(Boolean(uri))('device jobs (MongoDB)', () => {
     expect(await expireDeviceJobs()).toEqual({ timedOut: 1, interrupted: 1 });
     expect((await DeviceJob.find({}).sort({ machineId: 1 })).map((j) => j.status)).toEqual(['timed_out', 'interrupted']);
   });
+
+  it('stores one screenshot for a claimed screenshot job, as a PNG only, and serves it back', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'job-artifacts-'));
+    const before = env.EXECUTION_ARTIFACTS_DIR;
+    env.EXECUTION_ARTIFACTS_DIR = dir;
+    try {
+      await phone();
+      const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(100, 1)]);
+      const shot = await create({ action: { kind: 'screenshot' } });
+      if ('dryRun' in shot) throw new Error('unexpected dry run');
+      await expect(storeJobArtifact(String(shot.job._id), 'host-a', png)).rejects.toMatchObject({ code: 'NOT_CLAIMED' });
+      await claimNextJob('host-a');
+      await expect(storeJobArtifact(String(shot.job._id), 'host-b', png)).rejects.toMatchObject({ code: 'AGENT_MACHINE_MISMATCH' });
+      await expect(storeJobArtifact(String(shot.job._id), 'host-a', Buffer.from('not a png'))).rejects.toMatchObject({ code: 'BAD_ARTIFACT' });
+      await storeJobArtifact(String(shot.job._id), 'host-a', png);
+      // A second upload is refused before it can touch the stored file.
+      const other = Buffer.concat([png.subarray(0, 8), Buffer.alloc(50, 2)]);
+      await expect(storeJobArtifact(String(shot.job._id), 'host-a', other)).rejects.toMatchObject({ code: 'ALREADY_REPORTED' });
+      const file = await readJobArtifact(String(shot.job._id));
+      expect(file && fs.readFileSync(file.path).equals(png)).toBe(true);
+
+      await DeviceJob.deleteMany({});
+      const key = await create({ action: home });
+      if ('dryRun' in key) throw new Error('unexpected dry run');
+      await claimNextJob('host-a');
+      await expect(storeJobArtifact(String(key.job._id), 'host-a', png)).rejects.toMatchObject({ code: 'NO_ARTIFACT_EXPECTED' });
+    } finally {
+      env.EXECUTION_ARTIFACTS_DIR = before;
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
 });
+

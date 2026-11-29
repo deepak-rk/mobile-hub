@@ -1,7 +1,16 @@
+import type React from 'react';
 import { describe, it, expect, vi, beforeAll } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { RemoteControls } from './RemoteControls';
+
+vi.mock('@/services/api', () => ({ api: { get: vi.fn().mockResolvedValue({ data: new Blob(['png']) }) } }));
+
+function wrap(ui: React.ReactElement) {
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(<QueryClientProvider client={qc}>{ui}</QueryClientProvider>);
+}
 import { canControl, labelOf, lastResultText, pointToScreenFraction } from '../lib/remoteControl';
 import type { useDeviceAction } from '../api/devices.api';
 import type { Device } from '../types';
@@ -34,14 +43,14 @@ describe('RemoteControls', () => {
 
   it('sends a button press', async () => {
     const send = fakeSend();
-    render(<RemoteControls device={device} send={send} />);
+    wrap(<RemoteControls device={device} send={send} />);
     await userEvent.click(screen.getByRole('button', { name: 'Home' }));
     expect(send.mutate).toHaveBeenCalledWith({ kind: 'key', key: 'home' });
   });
 
   it('types plain ASCII, and will not send what the phone cannot type', async () => {
     const send = fakeSend();
-    render(<RemoteControls device={device} send={send} />);
+    wrap(<RemoteControls device={device} send={send} />);
     const box = screen.getByLabelText('Type on the phone');
     await userEvent.type(box, 'café');
     expect(screen.getByRole('button', { name: 'Send' })).toBeDisabled();
@@ -53,7 +62,7 @@ describe('RemoteControls', () => {
 
   it('asks before rebooting', async () => {
     const send = fakeSend();
-    render(<RemoteControls device={device} send={send} />);
+    wrap(<RemoteControls device={device} send={send} />);
     await userEvent.click(screen.getByRole('button', { name: 'Reboot' }));
     expect(send.mutate).not.toHaveBeenCalled();
     const buttons = screen.getAllByRole('button', { name: 'Reboot' });
@@ -66,7 +75,7 @@ describe('RemoteControls', () => {
       variables: { kind: 'rotate', rotation: 1 },
       data: { _id: 'j', status: 'failed', action: { kind: 'rotate' }, output: null, error: 'The display stayed at 0°.', late: false },
     });
-    render(<RemoteControls device={device} send={send} />);
+    wrap(<RemoteControls device={device} send={send} />);
     expect(screen.getByRole('status')).toHaveTextContent('Landscape: Failed — The display stayed at 0°.');
   });
 });
@@ -96,3 +105,48 @@ describe('remoteControl helpers', () => {
     );
   });
 });
+
+describe('RemoteControls device tools', () => {
+  beforeAll(() => {
+    HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
+      this.open = true;
+    };
+    HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) {
+      this.open = false;
+    };
+    URL.createObjectURL ??= () => 'blob:shot';
+  });
+
+  it('sends screenshot and reconnect', async () => {
+    const send = fakeSend();
+    wrap(<RemoteControls device={device} send={send} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Screenshot' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Reconnect adb' }));
+    expect(send.mutate).toHaveBeenNthCalledWith(1, { kind: 'screenshot' });
+    expect(send.mutate).toHaveBeenNthCalledWith(2, { kind: 'reconnect' });
+  });
+
+  it('clears app data only for a valid package, and only after confirming', async () => {
+    const send = fakeSend();
+    wrap(<RemoteControls device={device} send={send} />);
+    const input = screen.getByLabelText('Clear app data');
+    await userEvent.type(input, 'not a package');
+    expect(screen.getByRole('button', { name: 'Clear' })).toBeDisabled();
+    await userEvent.clear(input);
+    await userEvent.type(input, 'com.example.app');
+    await userEvent.click(screen.getByRole('button', { name: 'Clear' }));
+    expect(send.mutate).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: 'Clear data' }));
+    expect(send.mutate).toHaveBeenCalledWith({ kind: 'clear_app', packageName: 'com.example.app' });
+  });
+
+  it('shows the screenshot a finished screenshot job produced', async () => {
+    const send = fakeSend({
+      data: { _id: 'job-1', status: 'succeeded', action: { kind: 'screenshot' }, output: 'screenshot 1080x2220', error: null, late: false },
+      variables: { kind: 'screenshot' },
+    });
+    wrap(<RemoteControls device={device} send={send} />);
+    expect(await screen.findByRole('img', { name: 'Screenshot of Pixel' })).toBeInTheDocument();
+  });
+});
+

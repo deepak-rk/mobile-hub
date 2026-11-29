@@ -1,4 +1,4 @@
-import { expireDeviceJobs } from './modules/device-jobs/device-jobs.service';
+import { expireDeviceJobs, sweepJobArtifacts } from './modules/device-jobs/device-jobs.service';
 import { tickSchedules, defaultFire, defaultPrewarm } from './modules/schedules/schedules.service';
 import { releaseFinishedInstallLocks } from './modules/device-installs/install-runs.service';
 import { buildApp } from './app';
@@ -180,6 +180,7 @@ async function start(): Promise<void> {
       .catch((err: unknown) => {
         app.log.error(err, 'Failed to mark stale hosts offline');
       });
+    sweepJobArtifacts().catch((err: unknown) => app.log.error(err, 'Device job file sweep failed'));
     expireDeviceJobs()
       .then(({ timedOut, interrupted }) => {
         if (timedOut + interrupted > 0) app.log.warn(`Device jobs: ${timedOut} timed out, ${interrupted} interrupted`);

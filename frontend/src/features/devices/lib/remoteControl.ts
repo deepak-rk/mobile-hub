@@ -77,6 +77,12 @@ export function labelOf(action: DeviceAction | undefined): string {
       return 'Type';
     case 'reboot':
       return 'Reboot';
+    case 'screenshot':
+      return 'Screenshot';
+    case 'reconnect':
+      return 'Reconnect';
+    case 'clear_app':
+      return `Clear ${action.packageName}`;
   }
 }
 

@@ -1,5 +1,8 @@
 import { EventEmitter } from 'events';
-import { ConflictError, ForbiddenError, NotFoundError } from '../../common/errors/app-error';
+import * as fs from 'fs';
+import * as path from 'path';
+import { env } from '../../config/env';
+import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from '../../common/errors/app-error';
 import { describeAction, type DeviceAction } from '../../common/device-actions';
 import { resolveDevice } from '../devices/devices.service';
 import { deviceKey, getActiveInstallDeviceKeys } from '../device-installs/install-runs.service';
@@ -207,4 +210,64 @@ export async function listDeviceJobs(deviceUdid: string, machineId?: string, lim
   return DeviceJob.find(machineId ? { deviceUdid, machineId } : { deviceUdid })
     .sort({ createdAt: -1 })
     .limit(limit);
+}
+
+// ---------------------------------------------------------------- artifacts
+
+const ARTIFACT_DIR = () => path.join(env.EXECUTION_ARTIFACTS_DIR, 'device-jobs');
+export const MAX_ARTIFACT_BYTES = 20 * 1024 * 1024;
+const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+
+/**
+ * Stores the screenshot a running screenshot job produced. Only a PNG, only
+ * for that job's own host, only while the job is running or just finished
+ * (an upload races its report), and only once.
+ */
+export async function storeJobArtifact(id: string, machineId: string | null, bytes: Buffer): Promise<IDeviceJob> {
+  const job = await DeviceJob.findById(id);
+  if (!job) throw new NotFoundError('Device job not found');
+  if (machineId && job.machineId !== machineId) throw new ForbiddenError('This job belongs to another host.', 'AGENT_MACHINE_MISMATCH');
+  if (job.action.kind !== 'screenshot') throw new ValidationError('Only a screenshot job takes a file.', 'NO_ARTIFACT_EXPECTED');
+  if (job.status === 'queued') throw new ConflictError('This job was never claimed.', 'NOT_CLAIMED');
+  if (job.artifact) throw new ConflictError('This job already has its screenshot.', 'ALREADY_REPORTED');
+  if (bytes.length === 0 || bytes.length > MAX_ARTIFACT_BYTES || !bytes.subarray(0, 8).equals(PNG_SIGNATURE)) {
+    throw new ValidationError('Not a PNG, or larger than 20 MB.', 'BAD_ARTIFACT');
+  }
+  const fileName = `${String(job._id)}.png`;
+  await fs.promises.mkdir(ARTIFACT_DIR(), { recursive: true });
+  const tmp = path.join(ARTIFACT_DIR(), `${fileName}.part`);
+  await fs.promises.writeFile(tmp, bytes);
+  await fs.promises.rename(tmp, path.join(ARTIFACT_DIR(), fileName));
+  const updated = await DeviceJob.findOneAndUpdate(
+    { _id: job._id, artifact: null },
+    { $set: { artifact: { fileName, bytes: bytes.length, contentType: 'image/png' } } },
+    { new: true },
+  );
+  if (!updated) throw new ConflictError('This job already has its screenshot.', 'ALREADY_REPORTED');
+  return updated;
+}
+
+/** The stored file for a job, or null when it has none (or it was swept). */
+export async function readJobArtifact(id: string): Promise<{ path: string; contentType: string; bytes: number } | null> {
+  const job = await getDeviceJob(id);
+  if (!job.artifact) return null;
+  const file = path.join(ARTIFACT_DIR(), path.basename(job.artifact.fileName));
+  if (!fs.existsSync(file)) return null;
+  return { path: file, contentType: job.artifact.contentType, bytes: job.artifact.bytes };
+}
+
+/** Removes job files older than the jobs themselves (24 h). */
+export async function sweepJobArtifacts(now = Date.now()): Promise<number> {
+  let removed = 0;
+  const dir = ARTIFACT_DIR();
+  const names = await fs.promises.readdir(dir).catch(() => [] as string[]);
+  for (const name of names) {
+    const file = path.join(dir, name);
+    const stat = await fs.promises.stat(file).catch(() => null);
+    if (stat && now - stat.mtimeMs > 24 * 60 * 60_000) {
+      await fs.promises.rm(file, { force: true });
+      removed++;
+    }
+  }
+  return removed;
 }

@@ -39,6 +39,19 @@ export function useDeviceOverview() {
   });
 }
 
+/** A job's screenshot, fetched with the session (it is not a public URL) and handed back as an object URL. */
+export function useJobScreenshot(jobId: string | null) {
+  return useQuery({
+    queryKey: ['device-jobs', jobId, 'artifact'],
+    enabled: Boolean(jobId),
+    staleTime: Infinity,
+    queryFn: async () => {
+      const res = await api.get<Blob>(`/device-jobs/${encodeURIComponent(jobId as string)}/artifact`, { responseType: 'blob' });
+      return URL.createObjectURL(res.data);
+    },
+  });
+}
+
 export function useDevice(udid: string | undefined, machineId?: string) {
   return useQuery({
     // machineId is part of the key: the same udid on two hosts is two devices.
@@ -110,7 +123,10 @@ export type DeviceAction =
   | { kind: 'swipe'; x1: number; y1: number; x2: number; y2: number; durationMs?: number }
   | { kind: 'text'; text: string }
   | { kind: 'rotate'; rotation: 0 | 1 | 2 | 3 }
-  | { kind: 'reboot' };
+  | { kind: 'reboot' }
+  | { kind: 'screenshot' }
+  | { kind: 'reconnect' }
+  | { kind: 'clear_app'; packageName: string };
 
 export interface DeviceJob {
   _id: string;

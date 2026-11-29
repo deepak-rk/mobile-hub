@@ -89,3 +89,80 @@ describe('deviceActionSchema', () => {
     expect(deviceActionSchema.parse({ kind: 'swipe', x1: 0, y1: 0, x2: 1, y2: 1 })).toMatchObject({ durationMs: 300 });
   });
 });
+
+describe('screenshot, reconnect, clear app data', () => {
+  const png = (w: number, h: number) => {
+    const b = Buffer.alloc(33);
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(b, 0);
+    b.writeUInt32BE(w, 16);
+    b.writeUInt32BE(h, 20);
+    return b;
+  };
+
+  it('captures a PNG and uploads it before reporting', async () => {
+    const uploaded: Buffer[] = [];
+    const out = await runDeviceAction('d1', { kind: 'screenshot' }, {
+      ...fakeAdb().deps,
+      runBinaryFn: async (_c, args) => {
+        expect(args).toEqual(['-s', 'd1', 'exec-out', 'screencap', '-p']);
+        return png(1080, 2220);
+      },
+      uploadArtifact: async (b) => void uploaded.push(b),
+    });
+    expect(out).toMatchObject({ status: 'succeeded', output: expect.stringContaining('1080x2220') as string });
+    expect(uploaded).toHaveLength(1);
+  });
+
+  it('fails, uploading nothing, when the phone does not return a picture', async () => {
+    const uploaded: Buffer[] = [];
+    const out = await runDeviceAction('d1', { kind: 'screenshot' }, {
+      ...fakeAdb().deps,
+      runBinaryFn: async () => Buffer.from(''),
+      uploadArtifact: async (b) => void uploaded.push(b),
+    });
+    expect(out.status).toBe('failed');
+    expect(uploaded).toHaveLength(0);
+  });
+
+  it('reconnects and confirms the device answers again', async () => {
+    const calls: string[] = [];
+    let polls = 0;
+    const runFn = (_c: string, args: string[]) => {
+      calls.push(args.join(' '));
+      if (args.includes('get-state')) return Promise.resolve({ stdout: ++polls >= 3 ? 'device\n' : 'offline\n', stderr: '' });
+      return Promise.resolve({ stdout: '', stderr: '' });
+    };
+    const out = await runDeviceAction('d1', { kind: 'reconnect' }, { runFn, sleep: () => Promise.resolve() });
+    expect(out.status).toBe('succeeded');
+    expect(calls[0]).toBe('-s d1 reconnect');
+    expect(polls).toBe(3);
+  });
+
+  it('fails a reconnect when the device never comes back', async () => {
+    const runFn = (_c: string, args: string[]) =>
+      args.includes('get-state') ? Promise.reject(new Error('device offline')) : Promise.resolve({ stdout: '', stderr: '' });
+    const out = await runDeviceAction('d1', { kind: 'reconnect' }, { runFn, sleep: () => Promise.resolve() });
+    expect(out).toMatchObject({ status: 'failed', error: expect.stringContaining('did not come back') as string });
+  });
+
+  it('clears app data, and reads a Failed answer as failure even though pm exits 0', async () => {
+    const answer = (stdout: string) => (_c: string, _a: string[]) => Promise.resolve({ stdout, stderr: '' });
+    expect(await runDeviceAction('d1', { kind: 'clear_app', packageName: 'com.example.app' }, { runFn: answer('Success\n') })).toEqual({
+      status: 'succeeded',
+      output: 'cleared com.example.app',
+    });
+    expect((await runDeviceAction('d1', { kind: 'clear_app', packageName: 'com.example.app' }, { runFn: answer('Failed\n') })).status).toBe('failed');
+    // Newer Android: exit 1 with Failed on stdout.
+    const rejecting = () => Promise.reject(Object.assign(new Error('Command failed'), { stdout: 'Failed\n', stderr: '' }));
+    const out = await runDeviceAction('d1', { kind: 'clear_app', packageName: 'com.example.app' }, { runFn: rejecting });
+    expect(out).toMatchObject({ status: 'failed', error: expect.stringContaining('not installed on this phone') as string });
+  });
+
+  it('only accepts real package names', () => {
+    expect(deviceActionSchema.safeParse({ kind: 'clear_app', packageName: 'com.example.app' }).success).toBe(true);
+    for (const bad of ['com', 'com.example; reboot', '1com.x', 'com..x']) {
+      expect(deviceActionSchema.safeParse({ kind: 'clear_app', packageName: bad }).success).toBe(false);
+    }
+  });
+});
+

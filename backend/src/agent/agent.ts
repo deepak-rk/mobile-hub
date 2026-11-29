@@ -245,7 +245,9 @@ export class DeviceAgent {
     const prev = this.deviceQueues.get(udid) ?? Promise.resolve();
     const next = prev
       .then(async () => {
-        const outcome = await runDeviceAction(udid, action);
+        const outcome = await runDeviceAction(udid, action, {
+          uploadArtifact: (bytes) => this.opts.hub.uploadDeviceJobArtifact(jobId, bytes),
+        });
         await this.opts.hub.reportDeviceJob(jobId, outcome);
       })
       .catch((err: unknown) => {

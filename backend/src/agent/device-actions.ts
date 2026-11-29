@@ -19,8 +19,29 @@ export interface ActionOutcome {
 
 export interface ActionDeps {
   runFn?: Runner;
+  /** Binary stdout (a screenshot). */
+  runBinaryFn?: (command: string, args: string[], options: { timeout: number }) => Promise<Buffer>;
+  /** Sends a captured file to the hub for this job. */
+  uploadArtifact?: (bytes: Buffer) => Promise<void>;
   adbPath?: string;
   sleep?: (ms: number) => Promise<void>;
+}
+
+const SCREENSHOT_TIMEOUT_MS = 20_000;
+const RECONNECT_WAIT_MS = 30_000;
+const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+
+const runBinary = (command: string, args: string[], options: { timeout: number }): Promise<Buffer> =>
+  new Promise((resolve, reject) => {
+    execFile(command, args, { timeout: options.timeout, encoding: 'buffer', maxBuffer: 64 * 1024 * 1024 }, (err, stdout) =>
+      err ? reject(err) : resolve(stdout),
+    );
+  });
+
+/** Width and height from a PNG's IHDR chunk. */
+export function pngSize(png: Buffer): { width: number; height: number } | null {
+  if (png.length < 24 || !png.subarray(0, 8).equals(PNG_SIGNATURE)) return null;
+  return { width: png.readUInt32BE(16), height: png.readUInt32BE(20) };
 }
 
 /**
@@ -106,6 +127,39 @@ export async function runDeviceAction(udid: string, action: DeviceAction, deps: 
       case 'reboot':
         await runFn(adb, ['-s', udid, 'reboot'], { timeout: REBOOT_TIMEOUT_MS });
         return { status: 'succeeded', output: 'reboot started; the phone reconnects in a minute or two' };
+      case 'screenshot': {
+        if (!deps.uploadArtifact) return { status: 'failed', error: 'This agent cannot upload screenshots.' };
+        const png = await (deps.runBinaryFn ?? runBinary)(adb, ['-s', udid, 'exec-out', 'screencap', '-p'], { timeout: SCREENSHOT_TIMEOUT_MS });
+        const size = pngSize(png);
+        // A locked secure screen or a failed capture comes back empty or as text, never as a picture.
+        if (!size) return { status: 'failed', error: 'The phone did not return a PNG (screen off, or capture blocked by a secure window).' };
+        await deps.uploadArtifact(png);
+        return { status: 'succeeded', output: `screenshot ${size.width}x${size.height}, ${Math.round(png.length / 1024)} KB` };
+      }
+      case 'reconnect': {
+        const started = Date.now();
+        await runFn(adb, ['-s', udid, 'reconnect'], { timeout: SHELL_TIMEOUT_MS });
+        for (let waited = 0; waited <= RECONNECT_WAIT_MS; waited += 1000) {
+          const state = await runFn(adb, ['-s', udid, 'get-state'], { timeout: SHELL_TIMEOUT_MS })
+            .then((r) => r.stdout.trim())
+            .catch(() => '');
+          if (state === 'device') return { status: 'succeeded', output: `reconnected in ${Math.round((Date.now() - started) / 1000)} s` };
+          await sleep(1000);
+        }
+        return { status: 'failed', error: `The device did not come back within ${RECONNECT_WAIT_MS / 1000} s of reconnecting.` };
+      }
+      case 'clear_app': {
+        // Newer Android exits non-zero on failure, older exits 0; either way the answer is on stdout.
+        const out = (
+          await shell('pm', 'clear', action.packageName).catch((err: { stdout?: string; stderr?: string }) => `${err.stdout ?? ''}${err.stderr ?? ''}`)
+        ).trim();
+        // `pm clear` prints Success, or Failed (an unknown package prints that too, with exit 0).
+        if (/^Success\b/m.test(out)) return { status: 'succeeded', output: `cleared ${action.packageName}` };
+        return {
+          status: 'failed',
+          error: `Could not clear ${action.packageName}: not installed on this phone, or the system refused (pm clear said: ${out.slice(0, 200) || 'nothing'}).`,
+        };
+      }
     }
   } catch (err) {
     const e = err as { stderr?: string; message?: string };

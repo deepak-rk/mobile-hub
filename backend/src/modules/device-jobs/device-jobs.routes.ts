@@ -11,7 +11,12 @@ import {
   listDeviceJobs,
   reportDeviceJob,
   waitForJob,
+  storeJobArtifact,
+  readJobArtifact,
+  MAX_ARTIFACT_BYTES,
 } from './device-jobs.service';
+import * as fs from 'fs';
+import { NotFoundError } from '../../common/errors/app-error';
 
 const createBody = z.object({
   deviceUdid: z.string().min(1),
@@ -83,6 +88,31 @@ export const deviceJobsRoutes: FastifyPluginAsync = async (app) => {
   app.get('/:id', { preHandler: app.authenticate }, async (req) => {
     const { id } = req.params as { id: string };
     return publicJob(await getDeviceJob(id));
+  });
+
+  // The screenshot a job produced, uploaded by the agent before its report.
+  app.addContentTypeParser('application/octet-stream', { parseAs: 'buffer', bodyLimit: MAX_ARTIFACT_BYTES }, (_req, body, done) => {
+    done(null, body);
+  });
+  app.post('/:id/artifact', { preHandler: requireAgentToken, bodyLimit: MAX_ARTIFACT_BYTES }, async (req, reply) => {
+    const { id } = req.params as { id: string };
+    const { machineId } = req.query as { machineId?: string };
+    assertSameHost(req.agentMachineId, machineId);
+    if (!Buffer.isBuffer(req.body)) throw new ValidationError('Send the file as application/octet-stream.', 'BAD_ARTIFACT');
+    await storeJobArtifact(id, req.agentMachineId ?? machineId ?? null, req.body);
+    return reply.code(204).send();
+  });
+
+  // Signed-in users only: a screenshot shows whatever was on the phone's screen.
+  app.get('/:id/artifact', { preHandler: app.authenticate }, async (req, reply) => {
+    const { id } = req.params as { id: string };
+    const file = await readJobArtifact(id);
+    if (!file) throw new NotFoundError('This job has no file (or it expired after 24 h).');
+    return reply
+      .header('Content-Type', file.contentType)
+      .header('Content-Length', file.bytes)
+      .header('Cache-Control', 'private, max-age=86400')
+      .send(fs.createReadStream(file.path));
   });
 
   app.post('/:id/report', { preHandler: requireAgentToken }, async (req) => {

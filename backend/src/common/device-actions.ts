@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 /**
  * What a person can ask a phone to do from the hub: press a button, tap,
- * swipe, type, rotate, reboot. Shared by the hub (validates a request) and
+ * swipe, type, rotate, reboot, take a screenshot, reconnect, clear an app's data. Shared by the hub (validates a request) and
  * the agent (runs it), so the two can never disagree on what an action is.
  *
  * Tap and swipe take coordinates as fractions of the screen (0–1), not
@@ -24,6 +24,9 @@ export const ANDROID_KEYCODES: Record<(typeof DEVICE_KEYS)[number], number> = {
 
 const fraction = z.number().min(0).max(1);
 
+/** An Android application id: dot-separated segments starting with a letter. */
+export const PACKAGE_NAME = /^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+$/;
+
 export const deviceActionSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('key'), key: z.enum(DEVICE_KEYS) }),
   z.object({ kind: z.literal('tap'), x: fraction, y: fraction }),
@@ -44,6 +47,12 @@ export const deviceActionSchema = z.discriminatedUnion('kind', [
   // 0 = natural portrait, 1 = 90°, 2 = 180°, 3 = 270°.
   z.object({ kind: z.literal('rotate'), rotation: z.union([z.literal(0), z.literal(1), z.literal(2), z.literal(3)]) }),
   z.object({ kind: z.literal('reboot') }),
+  // The PNG is uploaded by the agent and served by GET /api/device-jobs/:id/artifact.
+  z.object({ kind: z.literal('screenshot') }),
+  // Drops and re-establishes the adb connection, then waits for the device to answer again.
+  z.object({ kind: z.literal('reconnect') }),
+  // `pm clear`: the app's data and caches, as if freshly installed (the app itself stays).
+  z.object({ kind: z.literal('clear_app'), packageName: z.string().regex(PACKAGE_NAME, 'not an Android package name') }),
 ]);
 
 export type DeviceAction = z.infer<typeof deviceActionSchema>;
@@ -63,6 +72,12 @@ export function describeAction(action: DeviceAction): string {
       return `rotate to ${action.rotation * 90}°`;
     case 'reboot':
       return 'reboot';
+    case 'screenshot':
+      return 'take a screenshot';
+    case 'reconnect':
+      return 'reconnect adb';
+    case 'clear_app':
+      return `clear app data of ${action.packageName}`;
   }
 }
 
