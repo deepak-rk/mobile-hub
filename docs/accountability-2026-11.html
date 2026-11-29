@@ -95,7 +95,7 @@ const R=[
 [1,'Path B','iOS 0-byte frames','G','No iOS capture source exists (streaming.service.ts resolveCaptureSource is adb-only); relay empty-frame guard added 52526db'],
 [1,'Path B','Stale source host after agent re-register blocked streaming','P','Routing keyed by machineId, agent pulls desired captures on each heartbeat; a new IP has no effect'],
 [1,'Path B','2nd viewer on physical Android failed → one shared bus per device','P','Shared capture + fan-out (streaming.service.ts)'],
-[1,'Path B','Capture workers dogpiling one adb server → stagger starts','G','No stagger; recorded in plan §9'],
+[1,'Path B','Capture workers dogpiling one adb server → stagger starts','F','Done 2026-11-29: STREAM_START_STAGGER_MS (default 750) between capture starts per host, in request order; per-host cap already in place'],
 [1,'Path B','Hub closed streams on its own cached state; the agent is authoritative','P','Partly: device status is now debounced at the agent (e2d4507); WS still refuses on hub status=offline'],
 [1,'Path B','Concurrent stream cap via env','G','No cap; recorded in plan §9'],
 [1,'Path C','Valid install records deleted when a verify failed or came back empty','F','52526db: a verify that cannot run is now done-with-warning, not error; nothing deletes install records'],

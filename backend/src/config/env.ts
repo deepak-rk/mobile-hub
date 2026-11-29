@@ -46,6 +46,9 @@ const envSchema = z.object({
   // H264 is verified on real hardware) — must be config, same reasoning as
   // every other operational limit here.
   ANDROID_STREAM_CAP: z.coerce.number().int().positive().default(3),
+  // Minimum gap between two capture starts on one host: a multi-view grid
+  // opening four streams at once makes every adb screenrecord contend at start.
+  STREAM_START_STAGGER_MS: z.coerce.number().int().min(0).default(750),
   // Upper bound on one run's test command. Without it a hung runner kept its
   // run `running` forever — the lock TTL eventually freed the device, but the
   // run never ended. 120 matches what a production farm in this domain

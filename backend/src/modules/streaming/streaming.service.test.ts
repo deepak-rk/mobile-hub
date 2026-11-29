@@ -43,7 +43,8 @@ let service: StreamingService;
 beforeEach(() => {
   stubMongo();
   // Fast frames so a test doesn't wait on wall-clock time.
-  service = new StreamingService(new SyntheticCaptureSource(10));
+  // No start stagger here; its own tests below set one.
+  service = new StreamingService(new SyntheticCaptureSource(10), undefined, 0);
 });
 
 afterEach(async () => {
@@ -405,3 +406,41 @@ describe('shouldDropFrameForBackpressure', () => {
     expect(shouldDropFrameForBackpressure(MAX_BUFFERED_FRAME_BYTES + 1)).toBe(true);
   });
 });
+
+describe('staggered capture starts', () => {
+  it('spaces starts on one host by the stagger, in request order, and never on different hosts', async () => {
+    const started: Array<{ udid: string; at: number }> = [];
+    const source = new SyntheticCaptureSource(10);
+    const realStart = source.start.bind(source);
+    source.start = (opts) => {
+      started.push({ udid: opts.deviceUdid, at: Date.now() });
+      return realStart(opts);
+    };
+    const staggered = new StreamingService(source, undefined, 120);
+    const attach = (machineId: string, deviceUdid: string) =>
+      staggered.addViewer({ machineId, deviceUdid, protocol: 'mjpeg', viewerId: `v-${deviceUdid}`, onFrame: () => {} });
+    vi.spyOn(StreamSession, 'findOneAndUpdate').mockResolvedValue({} as never);
+    vi.spyOn(StreamSession, 'countDocuments').mockResolvedValue(0 as never);
+
+    await Promise.all([attach('h1', 'a'), attach('h1', 'b'), attach('h1', 'c'), attach('h2', 'd')]);
+    const at = (u: string) => started.find((s) => s.udid === u)!.at;
+    expect(at('b') - at('a')).toBeGreaterThanOrEqual(110);
+    expect(at('c') - at('b')).toBeGreaterThanOrEqual(110);
+    expect(Math.abs(at('d') - at('a'))).toBeLessThan(100); // another host is not held back
+    await staggered.shutdown();
+  });
+
+  it('starts one capture, not two, when two viewers of the same device arrive together', async () => {
+    const source = new SyntheticCaptureSource(10);
+    const start = vi.spyOn(source, 'start');
+    const staggered = new StreamingService(source, undefined, 50);
+    vi.spyOn(StreamSession, 'findOneAndUpdate').mockResolvedValue({} as never);
+    vi.spyOn(StreamSession, 'countDocuments').mockResolvedValue(0 as never);
+    await Promise.all(
+      ['v1', 'v2'].map((viewerId) => staggered.addViewer({ machineId: 'h1', deviceUdid: 'a', protocol: 'mjpeg', viewerId, onFrame: () => {} })),
+    );
+    expect(start).toHaveBeenCalledTimes(1);
+    await staggered.shutdown();
+  });
+});
+

@@ -170,7 +170,7 @@ Items that apply here but were in neither this plan nor the code. Ordered by ris
 7. Shared (server-side) execution presets — per-browser presets exist; test impact from git diff; CSV export; artifacts zip; KPI gauges. **CSV export done 2026-11-29** (`GET /api/execution/export.csv`, list filters, formula-safe cells; History tab link).
 
 **Devices / fleet**
-8. Stream concurrency cap and staggered capture starts.
+8. Stream concurrency cap and staggered capture starts. **Done 2026-11-29:** the per-host cap already existed (`ANDROID_STREAM_CAP`, iOS simulator cap 8); capture starts on one host are now spaced by `STREAM_START_STAGGER_MS` (default 750), in request order, and a second viewer arriving during the wait joins the same capture.
 9. verify-requests (list installed bundles from the agent, unknown ≠ none).
 10. Agent build pre-staging; device-health page. (A multi-device view already exists.)
 11. Agent service install, self-update/deploy with rollback, SHA256 tarball installer; physical iOS install target.

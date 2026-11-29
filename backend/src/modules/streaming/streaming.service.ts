@@ -83,6 +83,8 @@ function captureKey(machineId: string, deviceUdid: string, protocol: StreamProto
 class StreamingService {
   private captures = new Map<string, LiveCapture>();
   private sweeper: ReturnType<typeof setInterval> | null = null;
+  /** Per host: the earliest time the next capture may start (see `staggerStart`). */
+  private nextStartAt = new Map<string, number>();
 
   constructor(
     private readonly source: CaptureSource = resolveCaptureSource(),
@@ -92,7 +94,23 @@ class StreamingService {
     // per-request (mirrors how ensureAppiumServer/ensureRemoteAppiumServer
     // branch on a config value passed per-call rather than baked in at boot).
     private readonly remoteSource: CaptureSource = new AgentRelayCaptureSource(),
+    private readonly startStaggerMs: number = env.STREAM_START_STAGGER_MS,
   ) {}
+
+  /**
+   * Spaces capture starts on one host by `startStaggerMs`: opening a
+   * multi-view grid used to start every capture in the same instant, and the
+   * screen recorders all contend for the device bridge as they start. Each
+   * caller reserves the next slot before waiting, so concurrent starts queue
+   * up in order rather than all waking together.
+   */
+  private async staggerStart(machineId: string): Promise<void> {
+    if (this.startStaggerMs <= 0) return;
+    const now = Date.now();
+    const slot = Math.max(now, this.nextStartAt.get(machineId) ?? 0);
+    this.nextStartAt.set(machineId, slot + this.startStaggerMs);
+    if (slot > now) await new Promise((resolve) => setTimeout(resolve, slot - now));
+  }
 
   get sourceName(): string {
     return this.source.name;
@@ -130,7 +148,11 @@ class StreamingService {
 
     if (!capture) {
       await this.assertCapacity(params);
-      capture = this.startCapture(key, machineId, deviceUdid, protocol, params.isSimulator ?? false, isRemote);
+      await this.staggerStart(machineId);
+      // Another viewer may have started this very capture while we waited.
+      capture =
+        this.captures.get(key) ??
+        this.startCapture(key, machineId, deviceUdid, protocol, params.isSimulator ?? false, isRemote);
     }
 
     capture.viewers.set(viewerId, { onFrame, onError });
