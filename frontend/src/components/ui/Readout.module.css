@@ -1,0 +1,49 @@
+.row {
+  display: flex;
+  gap: var(--space-6);
+  flex-wrap: wrap;
+  margin: 0;
+}
+
+.item {
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: flex-end;
+}
+
+.value {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 19px;
+  font-weight: var(--weight-heading);
+  letter-spacing: -0.025em;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-primary);
+}
+
+.of {
+  font-size: 0.58em;
+  font-weight: var(--weight-body);
+  color: var(--text-tertiary);
+}
+
+.label {
+  margin-top: 2px;
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text-tertiary);
+}
+
+.ok {
+  color: var(--status-idle);
+}
+
+.bad {
+  color: var(--status-failed);
+}
+
+.hot {
+  color: var(--status-in-use);
+}

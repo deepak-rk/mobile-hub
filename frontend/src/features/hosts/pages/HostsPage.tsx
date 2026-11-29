@@ -22,6 +22,7 @@ import { HostBlockControl } from '../components/HostBlockControl';
 import { IdConflictNotice } from '../components/IdConflictNotice';
 import { ProtocolNotice } from '../components/ProtocolNotice';
 import { VersionNotice } from '../components/VersionNotice';
+import { Readout } from '@/components/ui/Readout';
 import { HeartbeatStrip } from '../components/HeartbeatStrip';
 import { ToolchainChips } from '../components/ToolchainChips';
 import { memoryUse } from '../lib/hostMetrics';
@@ -168,6 +169,16 @@ export function HostsPage() {
       <PageHeader
         title="Hosts"
         subtitle="Machines running a Mobile Hub agent. A host that stops sending heartbeats is marked offline automatically."
+        actions={
+          <Readout
+            items={[
+              { value: hosts ? hosts.filter((h) => h.status === 'online').length : null, of: hosts ? `/${hosts.length}` : undefined, label: 'online' },
+              { value: hosts ? hosts.filter((h) => h.status !== 'online' && !h.blocked).length : null, label: 'stale', tone: 'bad' },
+              { value: hosts ? hosts.filter((h) => h.hubVersion && h.agentVersion !== h.hubVersion).length : null, label: 'version drift' },
+              { value: hosts ? hosts.reduce((n, h) => n + h.activity.runs, 0) + (hub?.activity.runs ?? 0) : null, label: 'runs now' },
+            ]}
+          />
+        }
       />
 
       {hub ? (

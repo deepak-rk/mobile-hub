@@ -7,6 +7,7 @@ import { StatusBoard } from '../components/StatusBoard';
 import { CurrentRunPanel } from '../components/CurrentRunPanel';
 import { PipelineTabs } from '../components/PipelineTabs';
 import { SchedulesPanel } from '@/features/schedules/pages/SchedulesPage';
+import { Readout } from '@/components/ui/Readout';
 import { RunFilterBar } from '../components/RunFilterBar';
 import { RunTable } from '../components/RunTable';
 import { TriggerRunForm } from '../components/TriggerRunForm';
@@ -83,12 +84,22 @@ export function RunListPage() {
         title="Execution"
         subtitle="Trigger runs, watch what's in flight, and review history."
         actions={
-          tab !== 'trigger' ? (
-            <Button variant="primary" size="sm" onClick={() => changeTab('trigger')}>
-              <icons.running size={iconSize.control} aria-hidden="true" />
-              Trigger a run
-            </Button>
-          ) : undefined
+          <div className={styles.headActions}>
+            <Readout
+              items={[
+                { value: isPending ? null : currentRuns.filter((r) => r.status !== 'queued').length, label: 'running' },
+                { value: isPending ? null : currentRuns.filter((r) => r.status === 'queued').length, label: 'queued' },
+                { value: isPending ? null : historyRuns.filter((r) => r.status === 'passed').length, label: 'passed', tone: 'ok' },
+                { value: isPending ? null : historyRuns.filter((r) => r.status === 'failed').length, label: 'failed', tone: 'bad' },
+              ]}
+            />
+            {tab !== 'trigger' ? (
+              <Button variant="primary" size="sm" onClick={() => changeTab('trigger')}>
+                <icons.running size={iconSize.control} aria-hidden="true" />
+                Trigger a run
+              </Button>
+            ) : null}
+          </div>
         }
       />
 

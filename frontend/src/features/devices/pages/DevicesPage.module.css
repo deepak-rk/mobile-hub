@@ -229,3 +229,34 @@
 .healthStale {
   font-style: italic;
 }
+
+/* Bench phone outline: filled while in use, dashed and dimmed while offline. */
+.phone {
+  position: relative;
+  flex: 0 0 14px;
+  height: 24px;
+  border: 1.4px solid var(--border-strong);
+  border-radius: 3px;
+}
+
+.phone::after {
+  content: '';
+  position: absolute;
+  inset: 2px 2px 4px;
+  border-radius: 1px;
+  background: var(--bg-active);
+}
+
+.phoneBusy::after {
+  background: color-mix(in oklab, var(--status-in-use) 55%, var(--bg-active));
+}
+
+.phoneOff {
+  border-style: dashed;
+  opacity: 0.5;
+}
+
+.mono {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+}

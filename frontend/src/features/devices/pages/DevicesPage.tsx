@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { RunHealthStrip } from '../components/RunHealthStrip';
 import { DeviceTable } from '../components/DeviceTable';
+import { Readout } from '@/components/ui/Readout';
 import { ViewToggle } from '@/components/ui/ViewToggle';
 import { useViewPreference } from '@/lib/useViewPreference';
 import { useHosts } from '@/features/hosts/api/hosts.api';
@@ -126,9 +127,10 @@ export function DeviceCard({
             aria-label={`Select ${device.name} for multi-view`}
           />
         ) : (
-          <span className={styles.deviceIcon}>
-            <icons.device size={iconSize.control} aria-hidden="true" />
-          </span>
+          <span
+            className={`${styles.phone} ${device.status === 'in-use' ? styles.phoneBusy : ''} ${offline ? styles.phoneOff : ''}`}
+            aria-hidden="true"
+          />
         )}
         {selectable ? (
           <span className={styles.name}>{device.name}</span>
@@ -144,9 +146,9 @@ export function DeviceCard({
         <StatusBadge status={device.status} />
       </div>
 
-      <Meta>
+      <Meta className={styles.mono}>
         <span>
-          {device.platform === 'ios' ? 'iOS' : 'Android'} {device.osVersion}
+          {device.platform === 'ios' ? 'iOS' : 'android'} {device.osVersion}
         </span>
         {/* Suppressed for emulators, whose "model" is a system-image id that
             repeats nothing useful next to the name. */}
@@ -284,6 +286,16 @@ export function DevicesPage() {
       <PageHeader
         title="Devices"
         subtitle="Every device reported by a connected host, with its current lock state."
+        actions={
+          <Readout
+            items={[
+              { value: allDevices ? allDevices.filter((d) => !isOfflineStatus(d.status)).length : null, of: allDevices ? `/${allDevices.length}` : undefined, label: 'reachable' },
+              { value: allDevices ? allDevices.filter((d) => d.status === 'idle').length : null, label: 'idle', tone: 'ok' },
+              { value: allDevices ? allDevices.filter((d) => d.status === 'in-use').length : null, label: 'in use', tone: 'hot' },
+              { value: allDevices ? allDevices.filter((d) => isOfflineStatus(d.status)).length : null, label: 'offline' },
+            ]}
+          />
+        }
       />
 
       {/* One control row: the chips already carry per-status counts and are
