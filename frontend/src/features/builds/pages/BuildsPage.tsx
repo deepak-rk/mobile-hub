@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { Button, EmptyState, Page, PageHeader, QueryBoundary, useSearchParamsState } from 'react-design-kit';
 import { icons } from '@/lib/icons';
 import { useBuilds } from '../api/builds.api';
+import { Readout } from '@/components/ui/Readout';
 import { BuildDetailDialog } from '../components/BuildDetailDialog';
 import { ProjectCatalog } from '../components/ProjectCatalog';
 import { ProjectVersionTable } from '../components/ProjectVersionTable';
@@ -43,7 +44,16 @@ export function BuildsPage() {
             <Button size="sm" variant="ghost" onClick={() => setProjectParam('')}>
               Back to all projects
             </Button>
-          ) : undefined
+          ) : (
+            <Readout
+              items={[
+                { value: builds ? builds.filter((b) => b.status === 'ready').length : null, label: 'ready', tone: 'ok' },
+                { value: builds ? builds.filter((b) => b.status === 'downloading' || b.status === 'validating').length : null, label: 'transferring', tone: 'hot' },
+                { value: builds ? builds.filter((b) => b.status === 'corrupt').length : null, label: 'corrupt', tone: 'bad' },
+                { value: builds ? new Set(builds.map((b) => b.project)).size : null, label: 'projects' },
+              ]}
+            />
+          )
         }
       />
 
