@@ -1,5 +1,9 @@
 import { useState } from 'react';
 import { RunHealthStrip } from '../components/RunHealthStrip';
+import { DeviceTable } from '../components/DeviceTable';
+import { ViewToggle } from '@/components/ui/ViewToggle';
+import { useViewPreference } from '@/lib/useViewPreference';
+import { useHosts } from '@/features/hosts/api/hosts.api';
 import type { DeviceOverview } from '../lib/overview';
 import { healthSummary } from '../lib/health';
 import { Link, useNavigate } from 'react-router-dom';
@@ -235,6 +239,10 @@ export function DevicesPage() {
   const { data: allDevices } = useDevices();
   const { data: overviewList } = useDeviceOverview();
   const overviewByKey = new Map((overviewList ?? []).map((o) => [deviceKey({ machineId: o.machineId, udid: o.udid }), o]));
+  const [view, setView] = useViewPreference('devices');
+  const { data: hosts } = useHosts();
+  // Hosts whose agent went quiet: their devices are flagged in the table.
+  const staleHosts = new Set((Array.isArray(hosts) ? hosts : []).filter((h) => h.status !== 'online').map((h) => h.machineId));
 
   // Selection lives here rather than in the URL: the multi-view *page* owns
   // the `udids` param, and mirroring it while still picking would leave two
@@ -295,6 +303,7 @@ export function DevicesPage() {
           <span />
         )}
         <div className={styles.toolbarRight}>
+          <ViewToggle mode={view} onChange={setView} label="Device view" />
           <DeviceFilterBar
             status={status}
             onStatusChange={setStatus}
@@ -371,7 +380,15 @@ export function DevicesPage() {
           )
         }
       >
-        {liveDevices.length > 0 ? (
+        {view === 'table' && devices && devices.length > 0 ? (
+          <DeviceTable
+            devices={devices}
+            overviewByKey={overviewByKey}
+            staleHosts={staleHosts}
+            selection={picking ? { selected, full: selected.length >= MULTI_VIEW_MAX, onToggle: toggle } : undefined}
+          />
+        ) : null}
+        {view === 'table' ? null : liveDevices.length > 0 ? (
           <Grid>
             {liveDevices.map((device) => (
               <DeviceCard
@@ -387,7 +404,7 @@ export function DevicesPage() {
           <p className={styles.allOfflineNote}>No online devices right now — see offline devices below.</p>
         ) : null}
 
-        {offlineDevices.length > 0 ? (
+        {view !== 'table' && offlineDevices.length > 0 ? (
           <details className={styles.offlineDisclosure}>
             <summary className={styles.offlineSummary}>
               <icons.offline size={iconSize.control} aria-hidden="true" />

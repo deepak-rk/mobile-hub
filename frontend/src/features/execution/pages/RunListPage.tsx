@@ -6,6 +6,7 @@ import { isInFlight, useBulkRunAction, useExecutionRuns, useProjects, type BulkR
 import { StatusBoard } from '../components/StatusBoard';
 import { CurrentRunPanel } from '../components/CurrentRunPanel';
 import { PipelineTabs } from '../components/PipelineTabs';
+import { SchedulesPanel } from '@/features/schedules/pages/SchedulesPage';
 import { RunFilterBar } from '../components/RunFilterBar';
 import { RunTable } from '../components/RunTable';
 import { TriggerRunForm } from '../components/TriggerRunForm';
@@ -105,6 +106,8 @@ export function RunListPage() {
             <CurrentRunPanel latestCurrentRun={currentRuns[0] ?? null} recentHistory={historyRuns.slice(0, 5)} />
           </QueryBoundary>
         </div>
+      ) : tab === 'schedules' ? (
+        <SchedulesPanel />
       ) : tab === 'board' ? (
         boardProject ? (
           <StatusBoard project={boardProject} />

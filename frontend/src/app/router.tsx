@@ -1,6 +1,5 @@
 import { createBrowserRouter, RouterProvider, Navigate } from 'react-router-dom';
 import { ActivityPage } from '@/features/activity/pages/ActivityPage';
-import { SchedulesPage } from '@/features/schedules/pages/SchedulesPage';
 import { AppShell } from './AppShell';
 import { LoginPage } from '@/features/auth/LoginPage';
 import { DevicesPage } from '@/features/devices/pages/DevicesPage';
@@ -61,14 +60,8 @@ const router = createBrowserRouter([
           </FeatureGate>
         ),
       },
-      {
-        path: 'schedules',
-        element: (
-          <FeatureGate feature="execution">
-            <SchedulesPage />
-          </FeatureGate>
-        ),
-      },
+      // Schedules is a sub-tab of Execution now; the old URL still lands there.
+      { path: 'schedules', element: <Navigate to="/execution?tab=schedules" replace /> },
       {
         path: 'execution/:runId',
         element: (

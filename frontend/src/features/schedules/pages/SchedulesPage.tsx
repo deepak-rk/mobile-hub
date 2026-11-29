@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { Button, Card, CardBody, EmptyState, Page, PageHeader, QueryBoundary } from 'react-design-kit';
+import { Button, Card, CardBody, EmptyState, QueryBoundary } from 'react-design-kit';
 import { formatRelative } from 'ts-format-utils';
 import { icons, iconSize } from '@/lib/icons';
 import { useAuth } from '@/features/auth/useAuth';
@@ -26,7 +26,8 @@ function Outcome({ s }: { s: Schedule }) {
   );
 }
 
-export function SchedulesPage() {
+/** Recurring runs; a sub-tab of Execution (`?tab=schedules`), since schedules are runs too. */
+export function SchedulesPanel() {
   const { can } = useAuth();
   const canEdit = can('operator', 'admin');
   const { data, isPending, error, refetch } = useSchedules();
@@ -35,11 +36,10 @@ export function SchedulesPage() {
   const actionError = (update.error ?? remove.error) as ApiError | null;
 
   return (
-    <Page>
-      <PageHeader
-        title="Schedules"
-        subtitle="Recurring runs. Create one from the run form (Schedule…). Two schedules on one device must fire at least 30 minutes apart."
-      />
+    <>
+      <p className={styles.intro}>
+        Recurring runs. Create one from the Trigger tab (Schedule…). Two schedules on one device must fire at least 30 minutes apart.
+      </p>
       {actionError ? (
         <p className={styles.error} role="alert">
           {actionError.message}
@@ -54,7 +54,7 @@ export function SchedulesPage() {
           <EmptyState
             icon={icons.schedule}
             title="No schedules yet"
-            body="Fill in the run form on the Execution page and choose Schedule… to repeat it."
+            body="Fill in the run form on the Trigger tab and choose Schedule… to repeat it."
           />
         }
       >
@@ -125,6 +125,6 @@ export function SchedulesPage() {
           </CardBody>
         </Card>
       </QueryBoundary>
-    </Page>
+    </>
   );
 }

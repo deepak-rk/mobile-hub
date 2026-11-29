@@ -50,6 +50,14 @@ export function PipelineTabs({ active, onChange, currentCount, historyCount }: P
       >
         Board
       </button>
+      <button
+        type="button"
+        className={`${styles.tab} ${active === 'schedules' ? styles.active : ''}`}
+        aria-pressed={active === 'schedules'}
+        onClick={() => onChange('schedules')}
+      >
+        Schedules
+      </button>
     </div>
   );
 }

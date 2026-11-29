@@ -27,13 +27,13 @@ vi.mock('../api/schedules.api', () => ({
 }));
 vi.mock('@/features/auth/useAuth', () => ({ useAuth: () => ({ can: () => true }) }));
 
-import { SchedulesPage } from './SchedulesPage';
+import { SchedulesPanel } from './SchedulesPage';
 
-describe('SchedulesPage', () => {
+describe('SchedulesPanel', () => {
   beforeEach(() => mutate.mockReset());
 
   it('lists a schedule with its cadence, last outcome and the reason it skipped', () => {
-    render(<MemoryRouter><SchedulesPage /></MemoryRouter>);
+    render(<MemoryRouter><SchedulesPanel /></MemoryRouter>);
     expect(screen.getByText('nightly')).toBeInTheDocument();
     expect(screen.getByText('Weekdays at 02:00 (UTC)')).toBeInTheDocument();
     expect(screen.getByText(/skipped/)).toBeInTheDocument();
@@ -42,7 +42,7 @@ describe('SchedulesPage', () => {
   });
 
   it('pauses a schedule through the edit route, sending only the enabled flag', () => {
-    render(<MemoryRouter><SchedulesPage /></MemoryRouter>);
+    render(<MemoryRouter><SchedulesPanel /></MemoryRouter>);
     fireEvent.click(screen.getByRole('button', { name: 'Pause' }));
     expect(mutate).toHaveBeenCalledWith({ id: 's1', patch: { enabled: false } });
   });

@@ -26,3 +26,7 @@
 .down .dot {
   background: var(--status-failed);
 }
+
+.staleCount {
+  color: var(--status-failed);
+}

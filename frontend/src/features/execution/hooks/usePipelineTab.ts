@@ -1,8 +1,8 @@
 import { useSearchParamsState } from 'react-design-kit';
 
-export type PipelineTab = 'trigger' | 'current' | 'history' | 'board';
+export type PipelineTab = 'trigger' | 'current' | 'history' | 'board' | 'schedules';
 
-const VALID_TABS: PipelineTab[] = ['trigger', 'current', 'history', 'board'];
+const VALID_TABS: PipelineTab[] = ['trigger', 'current', 'history', 'board', 'schedules'];
 
 /**
  * URL-synced tab selection for the unified execution pipeline page, same

@@ -1,0 +1,95 @@
+/* Unbounded strings (names, hosts, reasons) are capped per cell with the full value in title, as in RunTable. */
+.wrap {
+  overflow-x: auto;
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  align-items: flex-start;
+  min-width: 0;
+}
+
+.name {
+  font-weight: var(--weight-heading);
+  color: var(--text-primary);
+  max-width: 24ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dim {
+  color: var(--text-tertiary);
+  font-size: var(--text-xs);
+  white-space: nowrap;
+}
+
+.wrap :global(code),
+.wrap td > span {
+  white-space: nowrap;
+}
+
+.truncate {
+  display: inline-block;
+  max-width: 22ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.stale {
+  color: var(--status-failed);
+  font-size: var(--text-xs);
+}
+
+.chips {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.chip {
+  font-size: 11px;
+  padding: 1px 6px;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-control);
+  white-space: nowrap;
+}
+
+.warn {
+  color: var(--status-warning);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-ui);
+}
+
+.num {
+  font-variant-numeric: tabular-nums;
+  display: block;
+  text-align: right;
+}
+
+.action {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+  color: var(--accent);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+}
+
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
+
+.wrapText {
+  white-space: normal;
+  max-width: 26ch;
+}

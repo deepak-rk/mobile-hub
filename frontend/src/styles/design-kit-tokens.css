@@ -98,3 +98,9 @@
   --rdk-duration-base: var(--duration-base);
   --rdk-ease-out: var(--ease-out);
 }
+
+/* Bench shell (docs/ui/direction-plan.md §2): content up to 1340px, so the
+   devices table has room for its columns. The kit's page caps at 1280px. */
+.rdk-page {
+  max-width: 1340px;
+}

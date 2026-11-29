@@ -557,7 +557,7 @@ export function TriggerRunForm() {
               <ScheduleDialog
                 open
                 onClose={() => setScheduleOpen(false)}
-                onCreated={() => navigate('/schedules')}
+                onCreated={() => navigate('/execution?tab=schedules')}
                 target={{
                   machineId: device.machineId,
                   deviceUdid: device.udid,
