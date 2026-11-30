@@ -51,6 +51,7 @@ const columns = [
         <span className={`${styles.project} ${styles.truncate}`} title={info.getValue()}>
           {info.getValue()}
         </span>
+        {info.row.original.variant ? <span className={styles.variant}>{info.row.original.variant}</span> : null}
       </Link>
     ),
   }),

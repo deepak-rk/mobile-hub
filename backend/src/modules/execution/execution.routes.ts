@@ -42,6 +42,8 @@ const listQuery = z.object({
   // Host-scopes `deviceUdid` — see `listExecutionRuns`.
   machineId: z.string().optional(),
   suite: z.string().optional(),
+  /** A project variant (e.g. a brand or market build); the runs of that variant only. */
+  variant: z.string().optional(),
 });
 
 const triggerBody = z.object({

@@ -28,9 +28,11 @@ import styles from './RunListPage.module.css';
  * endpoint.
  */
 export function RunListPage() {
-  const { project, setProject, deviceUdid, machineId, clearDevice, suite, clearSuite } = useRunFilters();
+  const { project, setProject, deviceUdid, machineId, clearDevice, suite, clearSuite, variant, setVariant } = useRunFilters();
+  const { data: projectList } = useProjects();
+  const variants = [...new Set((projectList ?? []).flatMap((p) => p.variants ?? []))].sort();
   const [tab, setTab] = usePipelineTab();
-  const { data: runs, isPending, error, refetch } = useExecutionRuns({ project, deviceUdid, machineId, suite });
+  const { data: runs, isPending, error, refetch } = useExecutionRuns({ project, deviceUdid, machineId, suite, variant });
 
   const allRuns = runs ?? [];
   const currentRuns = allRuns.filter((r) => isInFlight(r.status));
@@ -139,12 +141,15 @@ export function RunListPage() {
             onClearDevice={clearDevice}
             suite={suite}
             onClearSuite={clearSuite}
+            variant={variant}
+            variants={variants}
+            onVariantChange={setVariant}
           />
           {tab === 'history' ? (
             <a
               className={styles.export}
               href={`${api.defaults.baseURL ?? '/api'}/execution/export.csv?${new URLSearchParams(
-                Object.entries({ project, deviceUdid, machineId, suite }).filter((e): e is [string, string] => Boolean(e[1])),
+                Object.entries({ project, deviceUdid, machineId, suite, variant }).filter((e): e is [string, string] => Boolean(e[1])),
               ).toString()}`}
               download
             >

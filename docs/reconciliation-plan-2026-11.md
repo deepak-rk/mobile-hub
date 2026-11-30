@@ -238,4 +238,7 @@ Three of these are features with no equivalent anywhere in this plan or in `docs
 
 ### 10.5 Open question for the owner
 
+**Answered 2026-11-30: yes.** Variant is a top-level filter on Execution and a badge on every run row.
+
+
 The reference exposes **entity** (its name for our `variant`) as a top-level filter on Execution and as a badge on every run row. §3 item 3 added `variants:` as an optional run dimension but deliberately deferred grouping to Phase 3. The screens suggest variant is not an optional extra there — it is the primary way runs are organised. Worth deciding whether variant becomes a first-class filter before Phase 3.

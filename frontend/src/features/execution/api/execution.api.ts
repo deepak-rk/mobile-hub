@@ -17,6 +17,8 @@ export interface RunFilters {
   machineId?: string;
   /** Exact suite, set by analytics links so a breakdown row opens its own runs. */
   suite?: string;
+  /** A project variant: the runs of that variant only. */
+  variant?: string;
 }
 
 /**

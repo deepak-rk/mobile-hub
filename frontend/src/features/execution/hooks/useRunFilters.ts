@@ -30,6 +30,8 @@ export function useRunFilters() {
   // Also link-set (analytics suite rows). Read but never typed: the backend
   // supported it and the page ignored it, so those links filtered by project only.
   const [suite, setSuite] = useSearchParamsState('suite', '');
+  // Variant is a first-class way runs are organised (a brand or market build), so it is a top-level filter.
+  const [variant, setVariant] = useSearchParamsState('variant', '');
 
   useEffect(() => {
     const timer = setTimeout(() => setUrlProject(project), PROJECT_DEBOUNCE_MS);
@@ -44,6 +46,8 @@ export function useRunFilters() {
     machineId,
     suite,
     clearSuite: () => setSuite(''),
+    variant,
+    setVariant,
     clearDevice: () => {
       setDeviceUdid('');
       setMachineId('');

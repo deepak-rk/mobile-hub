@@ -1320,6 +1320,7 @@ export async function listExecutionRuns(filters: {
   machineId?: string;
   /** Lets an analytics suite breakdown link straight to the runs behind a number. */
   suite?: string;
+  variant?: string;
 }): Promise<IExecutionRun[]> {
   const query: Record<string, unknown> = {};
   if (filters.project) query.project = filters.project;
@@ -1327,6 +1328,7 @@ export async function listExecutionRuns(filters: {
   if (filters.machineId) query.machineId = filters.machineId;
   if (filters.deviceUdid) query.deviceUdid = filters.deviceUdid;
   if (filters.suite) query.suite = filters.suite;
+  if (filters.variant) query.variant = filters.variant;
   return ExecutionRun.find(query).sort({ createdAt: -1 });
 }
 

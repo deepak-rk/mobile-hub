@@ -69,3 +69,13 @@
   font-size: 0.85em;
   text-transform: capitalize;
 }
+
+.variant {
+  display: inline-block;
+  margin-top: 2px;
+  padding: 0 6px;
+  border: 1px solid var(--border-default);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--text-secondary);
+}

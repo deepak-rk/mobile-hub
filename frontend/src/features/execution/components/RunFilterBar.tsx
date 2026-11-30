@@ -15,6 +15,9 @@ export function RunFilterBar({
   onClearDevice,
   suite,
   onClearSuite,
+  variant = '',
+  variants = [],
+  onVariantChange,
 }: {
   project: string;
   onProjectChange: (v: string) => void;
@@ -22,9 +25,26 @@ export function RunFilterBar({
   onClearDevice: () => void;
   suite: string;
   onClearSuite: () => void;
+  variant?: string;
+  /** Every variant the declared projects use; the filter is hidden when there are none. */
+  variants?: string[];
+  onVariantChange?: (v: string) => void;
 }) {
   return (
     <div className={styles.bar}>
+      {variants.length > 0 && onVariantChange ? (
+        <label className={styles.field}>
+          <span className={styles.label}>Variant</span>
+          <select className={styles.select} value={variant} onChange={(e) => onVariantChange(e.target.value)}>
+            <option value="">All variants</option>
+            {variants.map((v) => (
+              <option key={v} value={v}>
+                {v}
+              </option>
+            ))}
+          </select>
+        </label>
+      ) : null}
       <div className={styles.field}>
         <Field
           label="Project"
