@@ -1,0 +1,192 @@
+/**
+ * Bench (docs/ui/direction-plan.md): the look of the kit's components.
+ * Loaded after the kit and the token files. Colours come from tokens.css;
+ * this file only sets shape, type and rhythm:
+ *   - type: IBM Plex Sans for prose, JetBrains Mono for data, labels, actions;
+ *   - actions are bracket buttons, "[ verb ]", amber only for the primary;
+ *   - surfaces are flat with hairlines, small radii, no shadow;
+ *   - table heads and micro-labels are mono uppercase.
+ */
+body {
+  font-family: var(--font-sans);
+  font-size: 13px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+table,
+time {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── actions: bracket buttons ── */
+.rdk-button {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 500;
+  border-radius: 0;
+  box-shadow: none;
+  color: var(--text-primary);
+  background: transparent;
+  border: 1px solid color-mix(in oklab, currentColor 30%, transparent);
+  transition: background var(--duration-fast), border-color var(--duration-fast), transform 90ms;
+}
+.rdk-button:not(.rdk-button--icon)::before {
+  content: '[\00a0';
+  opacity: 0.45;
+}
+.rdk-button:not(.rdk-button--icon)::after {
+  content: '\00a0]';
+  opacity: 0.45;
+}
+.rdk-button:hover:not(:disabled) {
+  background: color-mix(in oklab, currentColor 14%, transparent);
+  border-color: color-mix(in oklab, currentColor 65%, transparent);
+}
+.rdk-button:active:not(:disabled) {
+  transform: scale(0.97);
+}
+.rdk-button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+/* The one place amber is allowed on a control: the page's primary action. */
+.rdk-button--primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-contrast);
+  font-weight: 700;
+}
+.rdk-button--primary:hover:not(:disabled) {
+  background: var(--accent);
+  border-color: var(--accent);
+  filter: brightness(1.1);
+}
+.rdk-button--destructive {
+  background: transparent;
+  color: var(--status-failed);
+}
+.rdk-button--ghost {
+  border-color: transparent;
+  color: var(--text-secondary);
+}
+.rdk-button--ghost:hover:not(:disabled) {
+  background: var(--bg-hover);
+  border-color: transparent;
+  color: var(--text-primary);
+}
+.rdk-button--sm {
+  font-size: 11px;
+}
+.rdk-button:disabled {
+  opacity: 0.4;
+}
+
+/* ── surfaces ── */
+.rdk-card {
+  background: var(--bg-panel);
+  border: 1px solid var(--border-default);
+  border-radius: 7px;
+  box-shadow: none;
+}
+.rdk-dialog {
+  border-radius: 7px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-elevated);
+}
+.rdk-dialog__title {
+  font-size: 15px;
+  letter-spacing: -0.01em;
+}
+
+/* ── page head: title + subtitle left, readouts right, a hairline under ── */
+.rdk-page-header {
+  align-items: flex-end;
+  padding-bottom: var(--space-3);
+  border-bottom: 1px solid var(--border-default);
+  margin-bottom: var(--space-4);
+}
+.rdk-page-header__title {
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+.rdk-page-header__subtitle {
+  font-size: 12px;
+  color: var(--text-secondary);
+  max-width: 72ch;
+}
+
+/* ── tables ── */
+.rdk-table-scroll {
+  border: 1px solid var(--border-default);
+  border-radius: 0;
+  background: var(--bg-panel);
+}
+.rdk-table {
+  font-size: 12.5px;
+}
+.rdk-table__th {
+  position: sticky;
+  top: 0;
+  background: var(--bg-elevated);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-tertiary);
+  border-bottom: 1px solid var(--border-strong);
+  white-space: nowrap;
+}
+.rdk-table__th[aria-sort='ascending'],
+.rdk-table__th[aria-sort='descending'] {
+  color: var(--accent);
+}
+.rdk-table__td {
+  height: 38px;
+  border-bottom: 1px solid var(--border-default);
+}
+.rdk-table__row:hover {
+  background: var(--bg-hover);
+}
+
+/* ── labels and data ── */
+.rdk-dl__term,
+.rdk-field__label {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-tertiary);
+}
+.rdk-dl__value,
+.rdk-mono {
+  font-family: var(--font-mono);
+}
+.rdk-meta {
+  font-size: 12px;
+}
+.rdk-input {
+  border-radius: 3px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+.rdk-progress__track {
+  height: 4px;
+  border-radius: 0;
+}
+.rdk-progress__fill {
+  border-radius: 0;
+}
+.rdk-progress__label {
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+.rdk-summary {
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+.rdk-state__title {
+  font-size: 14px;
+}

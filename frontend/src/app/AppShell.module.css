@@ -1,98 +1,94 @@
+/* Bench shell (docs/ui/direction-plan.md §2): a centred 1340px frame with
+   hairline sides; chrome in two rows (identity + fleet bar, then the nav as
+   command tabs); no sidebar. */
 .shell {
   min-height: 100%;
-  display: flex;
-  flex-direction: column;
   background: var(--bg-canvas);
 }
 
-/* Top nav only — no persistent sidebar (guidelines §10). */
+.frame {
+  max-width: 1340px;
+  min-height: 100vh;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  border-left: 1px solid var(--border-default);
+  border-right: 1px solid var(--border-default);
+}
+
 .header {
   position: sticky;
   top: 0;
   z-index: 10;
+}
+
+.bar {
   display: flex;
   align-items: center;
-  gap: var(--space-6);
-  height: 52px;
-  padding: 0 var(--space-6);
-  background: color-mix(in srgb, var(--bg-canvas) 82%, transparent);
-  backdrop-filter: blur(12px);
-  border-bottom: 1px solid var(--border-subtle);
+  gap: var(--space-4);
+  padding: 8px 18px;
+  background: var(--bg-panel);
+  border-bottom: 1px solid var(--border-default);
+  flex-wrap: wrap;
 }
 
 .logo {
   flex: none;
   display: inline-flex;
   align-items: center;
-  border-radius: var(--radius-control);
+}
+
+.fleet {
+  display: flex;
+  align-items: center;
+  padding-left: var(--space-4);
+  border-left: 1px solid var(--border-default);
+}
+
+.right {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
 }
 
 .nav {
   display: flex;
   align-items: center;
-  gap: var(--space-1);
-  flex: 1;
-  min-width: 0;
+  padding: 0 18px;
+  background: var(--bg-canvas);
+  border-bottom: 1px solid var(--border-default);
   overflow-x: auto;
-  scrollbar-width: none;
-}
-.nav::-webkit-scrollbar {
-  display: none;
+  scrollbar-width: thin;
 }
 
 .navLink {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  height: 30px;
-  padding: 0 var(--space-3);
-  border-radius: var(--radius-control);
-  font-size: var(--text-base);
-  font-weight: var(--weight-ui);
-  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--text-tertiary);
+  padding: 9px 12px 8px;
+  border-bottom: 2px solid transparent;
   white-space: nowrap;
-  transition:
-    color var(--duration-fast) var(--ease-out),
-    background var(--duration-fast) var(--ease-out);
+  text-decoration: none;
+  transition: color var(--duration-fast) var(--ease-out), border-color var(--duration-fast) var(--ease-out);
 }
 
 .navLink:hover {
   color: var(--text-primary);
-  background: var(--bg-hover);
+}
+
+.navLink:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
 }
 
 .active {
-  color: var(--text-primary);
-  background: var(--accent-muted);
-}
-
-.navIcon {
-  flex: none;
-  opacity: 0.85;
-}
-
-.right {
-  flex: none;
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
+  color: var(--accent);
+  border-bottom-color: var(--accent);
 }
 
 .main {
   flex: 1;
-}
-
-@media (max-width: 720px) {
-  .header {
-    gap: var(--space-3);
-    padding: 0 var(--space-4);
-  }
-  .navLabel {
-    display: none;
-  }
-  .navLink {
-    padding: 0 var(--space-2);
-  }
 }
 
 .user {

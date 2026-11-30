@@ -1,23 +1,24 @@
 .group {
   display: inline-flex;
-  gap: var(--space-1);
-  padding: var(--space-1);
+  gap: 0;
+  padding: 0;
   margin-bottom: var(--space-4);
-  border-radius: var(--radius-card);
-  background: var(--bg-panel);
-  border: 1px solid var(--border-subtle);
+  border-radius: 0;
+  background: transparent;
+  border-bottom: 1px solid var(--border-default);
 }
 
 .tab {
   appearance: none;
   background: transparent;
   border: none;
-  border-radius: var(--radius-control);
-  color: var(--text-secondary);
-  font-family: inherit;
-  font-size: var(--text-sm);
-  font-weight: var(--weight-ui);
-  padding: var(--space-2) var(--space-4);
+  border-radius: 0;
+  border-bottom: 2px solid transparent;
+  color: var(--text-tertiary);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 500;
+  padding: var(--space-2) var(--space-3);
   cursor: pointer;
   transition: background-color var(--duration-fast) var(--ease-out), color var(--duration-fast) var(--ease-out);
 }
@@ -34,6 +35,7 @@
 
 .active,
 .active:hover {
-  color: var(--text-primary);
-  background: var(--bg-active);
+  color: var(--accent);
+  background: transparent;
+  border-bottom-color: var(--accent);
 }

@@ -70,44 +70,47 @@ export function AppShell() {
 
   return (
     <div className={styles.shell}>
-      <header className={styles.header}>
-        <NavLink to="/" className={styles.logo} aria-label="Mobile Hub home">
-          <BrandLogo />
-        </NavLink>
-
-        <nav className={styles.nav} aria-label="Main">
-          {visibleNavItems.map(({ to, label, icon: Icon }) => (
-            <NavLink
-              key={to}
-              to={to}
-              className={({ isActive }) => `${styles.navLink} ${isActive ? styles.active : ''}`}
-            >
-              <Icon className={styles.navIcon} size={iconSize.dense} aria-hidden="true" />
-              <span className={styles.navLabel}>{label}</span>
+      <div className={styles.frame}>
+        <header className={styles.header}>
+          {/* Row 1: identity, the fleet bar (hosts and stale count), and the
+              per-user controls. */}
+          <div className={styles.bar}>
+            <NavLink to="/" className={styles.logo} aria-label="Mobile Hub home">
+              <BrandLogo />
             </NavLink>
-          ))}
-        </nav>
+            <div className={styles.fleet}>
+              <FleetHealth />
+            </div>
+            <div className={styles.right}>
+              <Button
+                variant="ghost"
+                size="sm"
+                iconOnly
+                onClick={toggle}
+                aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`}
+                title={`Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`}
+              >
+                <ThemeIcon size={iconSize.control} aria-hidden="true" />
+              </Button>
+              <ActivityBell />
+              <UserMenu />
+            </div>
+          </div>
 
-        <div className={styles.right}>
-          <Button
-            variant="ghost"
-            size="sm"
-            iconOnly
-            onClick={toggle}
-            aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`}
-            title={`Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`}
-          >
-            <ThemeIcon size={iconSize.control} aria-hidden="true" />
-          </Button>
-          <FleetHealth />
-          <ActivityBell />
-          <UserMenu />
-        </div>
-      </header>
+          {/* Row 2: the destinations, as command-style tabs. */}
+          <nav className={styles.nav} aria-label="Main">
+            {visibleNavItems.map(({ to, label }) => (
+              <NavLink key={to} to={to} className={({ isActive }) => `${styles.navLink} ${isActive ? styles.active : ''}`}>
+                {label}
+              </NavLink>
+            ))}
+          </nav>
+        </header>
 
-      <main className={styles.main}>
-        <Outlet />
-      </main>
+        <main className={styles.main}>
+          <Outlet />
+        </main>
+      </div>
     </div>
   );
 }
