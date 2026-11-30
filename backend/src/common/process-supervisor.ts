@@ -173,6 +173,9 @@ export function cmdLineFor(command: string, args: string[]): { line: string } | 
  * Spawns a supervised child. See `RunOutcome` — this never rejects for a
  * process-level failure, so a caller can always update its own state.
  */
+/** How long after a process exits to wait for its output to drain before reporting it anyway. */
+const STDIO_DRAIN_MS = 2000;
+
 export function run(opts: RunOptions): ManagedProcess {
   let settle!: (outcome: RunOutcome) => void;
   const result = new Promise<RunOutcome>((resolve) => {
@@ -244,14 +247,27 @@ export function run(opts: RunOptions): ManagedProcess {
 
   child.on('error', (err) => finish({ kind: 'spawn-failed', message: err.message }));
 
-  child.on('exit', (code, signal) => {
-    if (timedOut) return finish({ kind: 'timeout' });
-    if (cancelled) return finish({ kind: 'cancelled' });
-    if (code !== null) return finish({ kind: 'exited', exitCode: code });
-    if (signal !== null) return finish({ kind: 'signalled', signal });
+  // `exit` can fire before the child's stdout/stderr are drained, so a caller
+  // reading the output when `result` resolves could miss its tail (seen in
+  // CI: a driver listing that printed the driver was read as "not
+  // installed"). The outcome is decided at `exit` and delivered at `close`,
+  // after the streams end; if a grandchild keeps the pipes open, it is
+  // delivered anyway after STDIO_DRAIN_MS so the result can never hang.
+  const outcomeOf = (code: number | null, signal: NodeJS.Signals | null): RunOutcome => {
+    if (timedOut) return { kind: 'timeout' };
+    if (cancelled) return { kind: 'cancelled' };
+    if (code !== null) return { kind: 'exited', exitCode: code };
+    if (signal !== null) return { kind: 'signalled', signal };
     // Neither a code nor a signal shouldn't happen, but must not hang forever.
-    finish({ kind: 'spawn-failed', message: 'process exited with neither a code nor a signal' });
+    return { kind: 'spawn-failed', message: 'process exited with neither a code nor a signal' };
+  };
+  let exited: RunOutcome | null = null;
+  child.on('exit', (code, signal) => {
+    exited = outcomeOf(code, signal);
+    const decided = exited;
+    setTimeout(() => finish(decided), STDIO_DRAIN_MS).unref();
   });
+  child.on('close', (code, signal) => finish(exited ?? outcomeOf(code, signal)));
 
   return {
     result,

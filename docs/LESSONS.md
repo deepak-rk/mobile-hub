@@ -334,3 +334,11 @@ That fix then broke the one existing test that exercised it for real (`config.se
 
 **Follow-up (2026-11-30):** two of my own new tests then failed in the MongoDB CI job, which runs the whole suite at once: a `vi.waitFor` given 10 s inside a test that times out at 5 s, and a lower bound on a measured gap that the measurement point (after the slot, not at it) can undercut. A wait inside a test must fit the test's own timeout, and a bound must hold for where the time is actually measured.
 
+## 2026-11-30 — The process supervisor reported a result before the output arrived
+
+**The MongoDB CI job kept failing on an old test, `assertDriverInstalled > lists once`: a fake `appium` that prints the driver was read as "no driver installed".** The supervisor resolved `result` on the child's `exit` event, which Node fires before stdout/stderr are drained; on a busy runner the output arrived after the caller had already read it. That is a product bug, not only a test one: any caller reading output at `result` (driver checks, version probes, the toolchain) could see a truncated answer and act on it.
+
+It also hid behind other noise: the same job failed on two genuine timing bugs of mine first, and the annotation that named this test was only found by reading the check-run annotations (public, unlike the logs).
+
+**Rule:** a child process's result is delivered at `close` (after its streams end), never at `exit`; a bounded wait covers a grandchild holding the pipes. When CI fails and its logs are not readable, read the check-run annotations: Vitest writes each failure there.
+

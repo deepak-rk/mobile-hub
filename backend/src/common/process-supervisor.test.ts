@@ -199,3 +199,48 @@ describe.runIf(process.platform === 'win32')('run() through cmd.exe', () => {
     expect(outcome.kind).toBe('spawn-failed');
   });
 });
+
+describe('output is complete when the result arrives', () => {
+  it('delivers every byte a process wrote before it exited', async () => {
+    let got = 0;
+    const managed = run({
+      command: process.execPath,
+      args: ['-e', "process.stdout.write('x'.repeat(500000)); process.stderr.write('y'.repeat(100000))"],
+      cwd: process.cwd(),
+      env: process.env,
+      onStdout: (c) => {
+        got += c.length;
+      },
+      onStderr: (c) => {
+        got += c.length;
+      },
+    });
+    const outcome = await managed.result;
+    expect(outcome).toEqual({ kind: 'exited', exitCode: 0 });
+    expect(got).toBe(600000);
+  });
+
+  // Linux and macOS only: there an inherited stdout keeps the pipe open past
+  // the parent's exit, which is the case being tested. On Windows the
+  // grandchild's write never reaches the pipe at all, so it proves nothing.
+  // Verified: fails on Linux with finish-at-exit, passes with the fix.
+  it.skipIf(process.platform === 'win32')('waits for output still arriving on the pipe after the process itself exited', async () => {
+    // The child hands its stdout to a grandchild and exits at once; the
+    // grandchild writes 300 ms later. Finishing at `exit` loses that line.
+    const grandchild = "setTimeout(() => process.stdout.write('late-line'), 300)";
+    const child = `const c = require('child_process').spawn(process.execPath, ['-e', ${JSON.stringify(grandchild)}], { stdio: 'inherit' }); c.unref();`;
+    let out = '';
+    const managed = run({
+      command: process.execPath,
+      args: ['-e', child],
+      cwd: process.cwd(),
+      env: process.env,
+      onStdout: (c) => {
+        out += c.toString();
+      },
+    });
+    await managed.result;
+    expect(out).toContain('late-line');
+  });
+});
+
