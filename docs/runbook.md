@@ -24,6 +24,13 @@ For an operator with the lab in front of them. Each entry is a symptom someone a
 | Two agents fight over one host | `~/.mobile-hub-agent/` lock file | A second agent with the same `MACHINE_ID` refuses to start; stop the duplicate. |
 | Hosts → Agent releases: a host stays **behind** the rollout | Its `<root>/launcher.log`; `<root>/bad.json` | A run was in flight (it moves once idle); the install failed (log says why, often npm or network); or the release died within 2 min of starting and was rolled back (named in `bad.json`, never retried on that host) → fix and pack a new release. |
 
+### An iOS host (macOS)
+
+An agent on a Mac finds iOS devices on its own (`AGENT_DISCOVERY` unset; `ios` for iOS only, `adb` for Android only). It needs Xcode 15 or newer and its command-line tools (`xcode-select -p` prints a path).
+
+- **Simulators:** only booted ones are reported (`xcrun simctl boot <udid>`). A build for a simulator is a zipped `.app` or an `.ipa` built for the simulator.
+- **Physical devices:** paired with this Mac (trust it once over USB), Developer Mode on (Settings → Privacy & Security), and either on USB or on the same network. A device missing any of these is not reported. The `.ipa` must be signed for that device (development or ad hoc profile listing its UDID); otherwise the install fails with the reason from `devicectl`.
+
 ### Installing an agent, and rolling out new ones
 
 1. On the hub (or CI): `node scripts/pack-agent.mjs --out <dir>` builds a release tarball and records its SHA256 and size in `<dir>/manifest.json`. Set `AGENT_RELEASES_DIR=<dir>` on the hub.

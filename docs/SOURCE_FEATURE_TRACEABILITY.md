@@ -106,6 +106,8 @@ The reviews were *right* about everything I could verify that wasn't stale — i
 | Guided in-product tour | **DONE 2026-11-30** | ✅ `features/tour/` (tours as data, `data-tour` anchors on real UI, keyboard, notes, seen-once) |
 | Artifacts zip + merged Allure | **DONE 2026-11-30** | ✅ `common/zip.ts`, `execution/run-archives.ts`; `/:id/artifacts.zip`, `/:id/combined/allure-results.zip`, `/:id/combined/report` (ALLURE_CLI) |
 | Agent install, self-update, rollback, service | **DONE 2026-11-30** | ✅ `scripts/pack-agent.mjs`, `agent/release-install.ts`, `agent/agent-launcher.ts`, `agent/self-update.ts`, `modules/agent-releases/`, Hosts → Agent releases |
+| iOS discovery + install (simulator and physical) | **BUILT 2026-11-30** | ✅ unit-tested, needs a Mac to verify: `agent/sources/ios-discovery.ts`, `agent/ios-installer.ts`, iOS branch in `agent/uninstaller.ts` |
+| Fleet toolchain table | **DONE 2026-11-30** | ✅ `features/hosts/components/ToolchainTable.tsx`, drift from the fleet majority marked |
 | Per-device independent status/errors | **DONE** | ✅ embedded `targets[]` |
 | Install takes no device lock | **DROP** (deliberate) | ✅ Recorded decision. Compensated by `activeInstall` on the device card. |
 | Install-in-progress visible on the device | **DONE** — abandoned-target gap fixed 2026-09-23 | ✅ `activeInstall` derived per request + badge. But a target the agent started and then died on was never cleaned up by anyone: the agent re-reads only `queued`, so one left at `transferring` was never retried *and* never failed, leaving the device showing "Installing" indefinitely while the stale-host sweep simultaneously marked it offline. Now failed by `markStaleHostsOffline` (which already released that host's locks) rather than at hub startup — these targets are agent-owned, so a hub restart leaves them legitimately running and failing them would invite a duplicate install. `queued` deliberately excluded: the returning agent resumes those normally. 4 new tests. See `docs/LESSONS.md` 2026-09-23. |
@@ -251,7 +253,7 @@ Sequenced by: *lies and safety gaps first, then unblocking chains, then features
 
 ### Blocked — never lead with these
 
-iOS discovery / simulator install / simulator streaming (needs a Mac). H264 browser decode (needs a physical Android device). Physical iOS (reference parked it too).
+iOS discovery and install, simulator and physical (built 2026-11-30, needs a Mac to verify); simulator streaming (needs a Mac). H264 browser decode (needs a physical Android device). Physical iOS (reference parked it too).
 
 ### Do not build
 

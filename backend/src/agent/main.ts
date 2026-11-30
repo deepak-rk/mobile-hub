@@ -111,10 +111,10 @@ async function main(): Promise<void> {
       : {}),
     capabilities: {
       maxDevices: env.AGENT_MAX_DEVICES,
-      // adb-based discovery is Android-only; iOS needs an adapter that
-      // doesn't exist yet, so claiming support would be a lie the hub acts on.
-      androidSupport: true,
-      iosSupport: false,
+      // iOS only where xcrun discovery runs (a Mac): claiming it elsewhere
+      // would be a lie the hub acts on.
+      androidSupport: discovery.name !== 'xcrun',
+      iosSupport: discovery.name.includes('xcrun'),
     },
     pollIntervalMs: env.AGENT_POLL_INTERVAL_MS,
     discovery,

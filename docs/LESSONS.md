@@ -354,3 +354,9 @@ The first live test of the agent launcher ended with the launcher force-killed a
 
 **Rule:** a child that a supervisor restarts must also watch the supervisor (here the agent polls the launcher's pid and stops when it is gone). Test the supervisor by killing it, not only by stopping it politely.
 
+## 2026-11-30 — Prettier on a directory reformatted files nobody touched
+
+`npx prettier --write src/features/hosts` to format two new files rewrapped 16 existing ones: the code base is not Prettier-clean, so a directory-wide write is a refactor, not formatting. Caught in `git status` before staging and reverted.
+
+**Rule:** run `prettier --write` on the files you created or changed, by name, never on a directory; check `git status` for files you did not mean to touch before staging.
+

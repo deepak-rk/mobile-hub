@@ -76,6 +76,8 @@ export class DeviceAgent {
   // key spaces (`installRunId:udid` vs `uninstallRunId:udid`) are otherwise
   // indistinguishable and a collision would silently drop a real re-poll.
   private readonly inFlightUninstalls = new Set<string>();
+  /** Each device's platform as last discovered: an uninstall names only the device, and iOS removes apps differently. */
+  private readonly platformOf = new Map<string, 'android' | 'ios'>();
   // Same guard, same reason, for Appium requests — a device whose server is
   // still starting must not have a second start attempt fired at it on the
   // next heartbeat before the first one resolves.
@@ -182,6 +184,7 @@ export class DeviceAgent {
   /** One discover-and-report cycle. Exposed so it can be driven directly in tests. */
   async tick(): Promise<TickResult> {
     const devices = await this.opts.discovery.discover();
+    for (const d of devices) this.platformOf.set(d.udid, d.platform);
 
     // Heartbeat first: a host with zero devices must still show as online,
     // otherwise an empty lab looks like a dead agent.
@@ -265,7 +268,7 @@ export class DeviceAgent {
       if (this.inFlightUninstalls.has(key)) continue;
       this.inFlightUninstalls.add(key);
 
-      void runUninstall(this.opts.hub, pending)
+      void runUninstall(this.opts.hub, pending, undefined, this.platformOf.get(pending.deviceUdid) ?? 'android')
         .catch((err: unknown) => {
           this.log('error', `uninstall ${key} failed: ${err instanceof Error ? err.message : String(err)}`);
         })

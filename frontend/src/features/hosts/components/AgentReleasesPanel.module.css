@@ -95,3 +95,13 @@
 .error {
   color: var(--status-failed);
 }
+
+.drift {
+  font-family: var(--font-mono);
+  color: var(--status-failed);
+  font-weight: 600;
+}
+
+.fleetRow {
+  margin-bottom: var(--space-4);
+}

@@ -1,6 +1,7 @@
 import { execFile } from 'child_process';
 import { promisify } from 'util';
 import { HubClient, PendingUninstall } from './hub-client';
+import { simulatorUdids } from './sources/ios-discovery';
 
 const run = promisify(execFile);
 const ADB_UNINSTALL_TIMEOUT_MS = 60_000;
@@ -19,13 +20,26 @@ export async function runUninstall(
   hub: HubClient,
   pending: PendingUninstall,
   adbPath = process.env.ADB_PATH ?? 'adb',
+  platform: 'android' | 'ios' = 'android',
+  runFn: (cmd: string, args: string[], opts: { timeout: number; maxBuffer?: number }) => Promise<{ stdout: string; stderr: string }> = run,
 ): Promise<void> {
   const { uninstallRunId, deviceUdid, packageName } = pending;
 
   try {
     await hub.reportUninstallProgress(uninstallRunId, deviceUdid, { status: 'uninstalling' });
 
-    const { stdout } = await run(adbPath, ['-s', deviceUdid, 'uninstall', packageName], {
+    if (platform === 'ios') {
+      // `packageName` is the bundle id. Both tools exit non-zero on failure.
+      const { stdout } = await runFn('xcrun', ['simctl', 'list', 'devices', '-j'], { timeout: ADB_UNINSTALL_TIMEOUT_MS, maxBuffer: 16 * 1024 * 1024 });
+      const args = simulatorUdids(stdout).has(deviceUdid)
+        ? ['simctl', 'uninstall', deviceUdid, packageName]
+        : ['devicectl', 'device', 'uninstall', 'app', '--device', deviceUdid, packageName];
+      await runFn('xcrun', args, { timeout: ADB_UNINSTALL_TIMEOUT_MS });
+      await hub.reportUninstallProgress(uninstallRunId, deviceUdid, { status: 'done' });
+      return;
+    }
+
+    const { stdout } = await runFn(adbPath, ['-s', deviceUdid, 'uninstall', packageName], {
       timeout: ADB_UNINSTALL_TIMEOUT_MS,
     });
     // Mirrors installer.ts's own `pm install` check: `adb uninstall` can print

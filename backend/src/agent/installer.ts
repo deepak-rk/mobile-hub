@@ -4,6 +4,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { HubClient, PendingInstall } from './hub-client';
+import { runIosInstall } from './ios-installer';
 
 const run = promisify(execFile);
 /** `run`'s call shape, factored out so a test can inject a fake without mocking `child_process`/`promisify` itself. */
@@ -340,9 +341,8 @@ const downloadsInFlight = new Map<string, Promise<void>>();
  * overridden by tests, to a temp directory — never by `runInstall` itself.
  */
 export function cachedBuildPath(buildId: string, cacheDir: string = CACHE_DIR): string {
-  // Every path through this agent only ever installs Android — iOS returns
-  // early in `runInstall` before this is ever called — so `.apk` is safe here
-  // the same way it was already hardcoded in the old temp-file destination.
+  // The name is only a cache key: an iOS build is cached as `.apk` too, and
+  // the iOS installer links it to a properly named file before installing.
   return path.join(cacheDir, `${buildId}.apk`);
 }
 
@@ -448,24 +448,31 @@ export async function ensureCachedBuild(
  * (the previous implementation) meant the single longest phase reported
  * nothing at all.
  *
- * iOS has no real path on this codebase yet — no Mac, no `ios-deploy` — so it
- * reports a clear error instead of silently no-opping.
+ * iOS goes through `runIosInstall` (simctl for a simulator, devicectl for a
+ * physical device; macOS only).
  */
 export async function runInstall(
   hub: HubClient,
   pending: PendingInstall,
   adbPath = process.env.ADB_PATH ?? 'adb',
   // Seams for tests only: the agent always uses real adb and the real cache.
-  deps: { runFn?: Runner; cacheDir?: string } = {},
+  deps: { runFn?: Runner; cacheDir?: string; platform?: NodeJS.Platform } = {},
 ): Promise<void> {
   const runFn = deps.runFn ?? run;
   const { installRunId, deviceUdid, buildId, platform, sizeBytes, artifactUrl } = pending;
 
   if (platform === 'ios') {
-    await hub.reportInstallProgress(installRunId, deviceUdid, {
-      status: 'error',
-      error: 'iOS install is not implemented on this agent (no ios-deploy / no macOS host available).',
-    });
+    await runIosInstall(
+      hub,
+      pending,
+      async () => {
+        await hub.reportInstallProgress(installRunId, deviceUdid, { status: 'downloading', progress: 0 });
+        const onDownload = throttledReporter(hub, installRunId, deviceUdid, 'downloading');
+        return ensureCachedBuild(hub, buildId, sizeBytes, (done, total) => onDownload(done, total ?? sizeBytes), deps.cacheDir, artifactUrl);
+      },
+      runFn,
+      deps.platform,
+    );
     return;
   }
 

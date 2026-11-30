@@ -26,6 +26,7 @@ import { AgentReleasesPanel } from '../components/AgentReleasesPanel';
 import { Readout } from '@/components/ui/Readout';
 import { HeartbeatStrip } from '../components/HeartbeatStrip';
 import { ToolchainChips } from '../components/ToolchainChips';
+import { ToolchainTable } from '../components/ToolchainTable';
 import { memoryUse } from '../lib/hostMetrics';
 import type { Host, HostAgentCredential, HubHost } from '../types';
 import styles from './HostsPage.module.css';
@@ -191,6 +192,8 @@ export function HostsPage() {
       <div className={styles.hubRow}>
         <AgentReleasesPanel isAdmin={isAdmin} />
       </div>
+
+      {hosts ? <ToolchainTable hosts={hosts} /> : null}
 
       <QueryBoundary
         isPending={isPending}
