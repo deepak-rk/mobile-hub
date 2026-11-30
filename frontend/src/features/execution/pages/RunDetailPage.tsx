@@ -18,6 +18,7 @@ import { useRunStream } from '../api/useRunStream';
 import type { ExecutionRun } from '../types';
 import { LogViewer } from '../components/LogViewer';
 import { CinemaPanel } from '../components/CinemaPanel';
+import { ScenarioList } from '../components/ScenarioList';
 import { useAuth } from '@/features/auth/useAuth';
 import { useDevice } from '@/features/devices/api/devices.api';
 import { DeviceStream } from '@/features/devices/components/DeviceStream';
@@ -378,6 +379,7 @@ export function RunDetailPage() {
 
       <QueryBoundary isPending={isPending} error={error} onRetry={() => void refetch()} skeletonCount={2}>
         {run ? (
+          <>
           <div className={styles.split}>
             <Card>
               <CardBody>
@@ -493,6 +495,12 @@ export function RunDetailPage() {
               </Card>
             </div>
           </div>
+          <ScenarioList
+            runId={run._id}
+            live={isInFlight(run.status)}
+            attachmentUrl={(file) => artifactUrl(run._id, `attachments/${encodeURIComponent(file)}`)}
+          />
+          </>
         ) : null}
       </QueryBoundary>
     </Page>

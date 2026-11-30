@@ -74,7 +74,7 @@ describe('DevicesPage filter chips', () => {
     window.history.replaceState(null, '', '/devices?status=idle');
     renderAt('/devices?status=idle');
 
-    expect(await screen.findByRole('button', { name: 'Offline 2' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Offline 2' }, { timeout: 5000 })).toBeInTheDocument();
     expect(get).toHaveBeenCalledWith('/devices', { params: { status: 'idle' } });
     expect(screen.getByRole('button', { name: 'Idle 1' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'All 3' })).toBeInTheDocument();

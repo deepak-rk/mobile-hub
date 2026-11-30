@@ -120,7 +120,10 @@ The reviews were *right* about everything I could verify that wasn't stale — i
 | RUN_SUITE / RUN_TAG run env | **DONE 2026-11-30** | ✅ `execution/run-environment.ts` |
 | Seeded package for same-version reinstalls | **DONE 2026-11-30** | ✅ `knownPackagesByBuild`, `agent/installer.ts` `seededPackage` |
 | Stage strip on live runs | **DONE 2026-11-30** | ✅ `components/StageStrip.tsx` |
-| Skip cache restore under npm ci | **DONE 2026-11-30** | ✅ `deletesNodeModules` in `execution.service.ts` |
+| Skip cache restore under npm ci | **SUPERSEDED 2026-11-30** | replaced by moving the cache in and skipping `npm ci` on an exact hit |
+| Cache moved by rename; npm ci skipped on an exact hit | **DONE 2026-11-30** | ✅ `restoreCache`, `moveIntoCache` in `execution.service.ts` |
+| Per-run Allure report built by the hub | **DONE 2026-11-30** | ✅ `generateRunReport` in `run-archives.ts` |
+| Scenarios panel (steps, timings, errors, screenshots) | **DONE 2026-11-30** | ✅ `scenario-details.ts`, `ScenarioList.tsx` |
 | Install progress never moves backwards | **DONE 2026-11-30** | ✅ `acceptsProgress` in `install-runs.service.ts` |
 | Device state: appearance, text size, location (Android) | **DONE 2026-11-30** | ✅ `common/device-actions.ts`, `agent/device-actions.ts`, `RemoteControls.tsx` |
 | macOS free memory via vm_stat | **DONE 2026-11-30** | ✅ `parseVmStatAvailable` in `agent/diagnostics.ts` |

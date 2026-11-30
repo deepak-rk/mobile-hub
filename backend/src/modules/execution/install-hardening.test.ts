@@ -9,7 +9,7 @@ import {
   installEnvironment,
   nearestCacheEntry,
   runnerLoads,
-  saveCacheIfMissing,
+  moveIntoCache,
 } from './execution.service';
 import { runnerModule } from './automation-commands';
 
@@ -53,7 +53,7 @@ describe('dependency install hardening', () => {
     fs.writeFileSync(path.join(repo, 'package.json'), JSON.stringify({ name: 'suite' }));
     fs.mkdirSync(path.join(repo, 'node_modules', 'a'), { recursive: true });
     const cacheDir = path.join(tmp(), 'key');
-    await saveCacheIfMissing(repo, cacheDir);
+    await moveIntoCache(repo, cacheDir);
     const meta = JSON.parse(fs.readFileSync(path.join(cacheDir, CACHE_META_FILE), 'utf8')) as Record<string, string>;
     expect(meta).toMatchObject({ name: 'suite', platform: process.platform, node: process.version });
     expect(nearestCacheEntry(path.dirname(cacheDir), 'suite')).toBe(cacheDir);

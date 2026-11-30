@@ -78,9 +78,58 @@ export async function combinedReportDir(id: string): Promise<string | null> {
   return newest ? path.join(newest.artifactsPath, COMBINED_REPORT_DIRNAME) : null;
 }
 
+/**
+ * The Allure command line to use: the project's own `allure-commandline`
+ * (from the first of `nodeModulesDirs` that has it, run with this Node), else
+ * the one the operator configured (ALLURE_CLI). Null when there is neither.
+ * Allure itself needs Java on the hub. Exported for testing.
+ */
+export function allureCommand(nodeModulesDirs: string[]): { command: string; args: string[] } | null {
+  for (const dir of nodeModulesDirs) {
+    const bin = path.join(dir, 'allure-commandline', 'bin', 'allure');
+    if (fs.existsSync(bin)) return { command: process.execPath, args: [bin] };
+  }
+  return env.ALLURE_CLI ? { command: env.ALLURE_CLI, args: [] } : null;
+}
+
+/**
+ * Builds one run's HTML report from its kept raw results into `outDir`,
+ * written beside it and swapped in whole. Never throws: a run's result does
+ * not depend on its report.
+ */
+export async function generateRunReport(
+  resultsDir: string,
+  outDir: string,
+  nodeModulesDirs: string[],
+): Promise<{ ok: true } | { ok: false; reason: string }> {
+  const cli = allureCommand(nodeModulesDirs);
+  if (!cli) return { ok: false, reason: 'the project has no allure-commandline and ALLURE_CLI is not set' };
+  const part = `${outDir}.part`;
+  try {
+    fs.rmSync(part, { recursive: true, force: true });
+    const outcome = await runProcess({
+      command: cli.command,
+      args: [...cli.args, 'generate', resultsDir, '-o', part, '--clean'],
+      cwd: resultsDir,
+      env: allureEnv(),
+      timeoutMs: GENERATE_TIMEOUT_MS,
+    }).result;
+    if (!isSuccess(outcome) || !fs.existsSync(path.join(part, 'index.html'))) {
+      fs.rmSync(part, { recursive: true, force: true });
+      return { ok: false, reason: `Allure did not build it (${describeOutcome(outcome)})` };
+    }
+    fs.rmSync(outDir, { recursive: true, force: true });
+    fs.renameSync(part, outDir);
+    return { ok: true };
+  } catch (err) {
+    fs.rmSync(part, { recursive: true, force: true });
+    return { ok: false, reason: err instanceof Error ? err.message : String(err) };
+  }
+}
+
 /** The environment Allure (a Java program) needs, and nothing else of the hub's. */
 function allureEnv(): NodeJS.ProcessEnv {
-  const keep = ['PATH', 'Path', 'JAVA_HOME', 'SystemRoot', 'TEMP', 'TMP', 'HOME', 'USERPROFILE'];
+  const keep = ['PATH', 'Path', 'JAVA_HOME', 'SystemRoot', 'ComSpec', 'TEMP', 'TMP', 'HOME', 'USERPROFILE'];
   return Object.fromEntries(keep.filter((k) => process.env[k] !== undefined).map((k) => [k, process.env[k]]));
 }
 
@@ -90,8 +139,18 @@ function allureEnv(): NodeJS.ProcessEnv {
  * hub does not otherwise require.
  */
 export async function generateCombinedReport(id: string): Promise<{ dir: string }> {
-  if (!env.ALLURE_CLI) {
-    throw new ConflictError('No Allure command line is configured on the hub (ALLURE_CLI).', 'ALLURE_CLI_UNSET');
+  // The project's own Allure, from the cached dependencies of the chain's runs, newest first.
+  const { runIds } = await getCombinedResults(id);
+  const keyed = await ExecutionRun.find({ _id: { $in: runIds } })
+    .select('cacheKey')
+    .sort({ createdAt: -1 })
+    .lean<Array<{ cacheKey?: string | null }>>();
+  const cli = allureCommand(keyed.flatMap((r) => (r.cacheKey ? [path.join(env.EXECUTIONS_DIR, '.cache', r.cacheKey)] : [])));
+  if (!cli) {
+    throw new ConflictError(
+      'No Allure command line: the project has no allure-commandline in its cached dependencies and ALLURE_CLI is not set.',
+      'ALLURE_CLI_UNSET',
+    );
   }
   const entries = await combinedResultsEntries(id);
   const out = await combinedReportDir(id);
@@ -101,8 +160,8 @@ export async function generateCombinedReport(id: string): Promise<{ dir: string 
   try {
     for (const e of entries) fs.copyFileSync(e.file, path.join(staging, path.basename(e.name)));
     const proc = runProcess({
-      command: env.ALLURE_CLI,
-      args: ['generate', staging, '-o', `${out}.part`, '--clean'],
+      command: cli.command,
+      args: [...cli.args, 'generate', staging, '-o', `${out}.part`, '--clean'],
       cwd: staging,
       env: allureEnv(),
       timeoutMs: GENERATE_TIMEOUT_MS,

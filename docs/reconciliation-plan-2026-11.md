@@ -166,7 +166,7 @@ Items that apply here but were in neither this plan nor the code. Ordered by ris
 5. ~~No CI workflow~~ **Done `88f19e9`** (backend on ubuntu + windows, frontend); green on every push since `3f90f0c`.
 
 **Execution**
-6. npm install: one ETARGET retry (**done 2026-11-29**: once, only for ETARGET / "No matching version found", logged), fetch timeouts; load check that invalidates a bad cache entry; seed from the nearest complete entry on a miss.
+6. npm install: one ETARGET retry (**done 2026-11-29**: once, only for ETARGET / "No matching version found", logged), fetch timeouts; load check that invalidates a bad cache entry; seed from the nearest complete entry on a miss. **Corrected 2026-11-30:** the cache is moved into a run and back by rename instead of copied (a copy took 37 to 50 s on Windows, longer than the install), and on an exact hit `npm ci` is skipped, since the key covers package.json, the lockfile, platform and Node. Live: restore 0.3 s, install skipped, whole run about 50 s (was 110 to 220 s). The earlier "skip the cache under `npm ci`" fix had left every run installing cold.
 7. Shared (server-side) execution presets — per-browser presets exist; test impact from git diff; CSV export; artifacts zip; KPI gauges. **Artifacts zip done 2026-11-30** (`GET /:id/artifacts.zip`, streamed, no new dependency). **Shared presets done 2026-11-30** (`/api/presets`, keyed by name; browser presets uploaded once, kept locally if that fails). **CSV export done 2026-11-29** (`GET /api/execution/export.csv`, list filters, formula-safe cells; History tab link). **Analytics CSV done 2026-11-30** (`GET /api/analytics/export.csv?report=`). **Test impact and KPI meters done 2026-11-30** (`/projects/:id/impact`; Today meter list on the Trigger tab).
 
 **Devices / fleet**
@@ -201,6 +201,8 @@ Three of these are features with no equivalent anywhere in this plan or in `docs
 | 1 | **A "cinema" tab on run detail** — a fourth tab beside Overview / Scenarios / Log, replaying a run visually | We built failure evidence (one screenshot of the failing step, §4 Phase 3). Cinema is the larger idea: the run as a sequence. Our shared-capture streaming already produces frames; nothing retains them per run | **Done 2026-11-30**: frames every 5 s during the run (cap 120, Android), stored with the run; Cinema panel |
 | 2 | **In-product guided tours recorded from the real app** — a step list with per-step durations, step tooltips over live UI, keyboard stepping, a notes toggle | This is how the farm onboards. For an open-source tool whose adoption depends on a stranger understanding it in five minutes, it is arguably a headline feature, not a nicety | **Done 2026-11-30** (owner: yes): getting-started tour over the live UI, keyboard, notes, seen-once (`features/tour/`) |
 | 3 | **Per-device run-health strip** — the last N run outcomes as dots on the device card | We store every run with its device. We have never surfaced "is this device flaky" at the point where someone picks a device. One query, large payoff | New — small, Phase 2/3 |
+
+**Done 2026-11-30:** the reference's Scenarios tab, as a Scenarios panel on run detail (`GET /api/execution/:id/scenarios` from the kept raw results: steps with time each, nested commands, failing step and error, tags, parameters, screenshots), and an HTML Allure report built for every run that writes raw results.
 
 ### 10.2 Data we already hold and do not show
 

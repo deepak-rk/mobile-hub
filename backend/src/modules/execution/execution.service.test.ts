@@ -23,7 +23,7 @@ import {
   hasRunningProcess,
   isStaleRegistryError,
   ranZeroTests,
-  saveCacheIfMissing,
+  moveIntoCache,
   isCompleteCache,
   CACHE_COMPLETE_MARKER,
   sweepStaleCacheSnapshots,
@@ -699,7 +699,7 @@ describe('pulling / restoring_cache with a real automation.repoUrl configured', 
         // 'installing' stands in for a real `npm ci` here — it just drops a
         // marker file into node_modules so the cache-save path has something
         // real to persist, without this test depending on network access.
-        setup: { command: 'node', args: ['-e', "require('fs').mkdirSync('node_modules'); require('fs').writeFileSync('node_modules/marker.txt', 'hit')"] },
+        setup: { command: 'node', args: ['-e', "const fs = require('fs'); fs.mkdirSync('node_modules/@wdio/cli', { recursive: true }); fs.writeFileSync('node_modules/@wdio/cli/index.js', ''); fs.writeFileSync('node_modules/marker.txt', 'hit')"] },
         run: { command: 'node', args: ['-e', 'process.exit(0)'] },
       },
       automation,
@@ -743,7 +743,26 @@ describe('pulling / restoring_cache with a real automation.repoUrl configured', 
     // which is what makes serving a finished run's output possible at all.
     const run2Log = fs.readFileSync(doc2.logPath as string, 'utf8');
     expect(run2Log).toContain(`cache hit (${doc1.cacheKey as string})`);
-  });
+    // Moved back when run 2 ended, not lost with its workspace.
+    expect(fs.existsSync(path.join(tmpDir, '.cache', doc1.cacheKey as string, 'marker.txt'))).toBe(true);
+
+    // --- Run 3: `npm ci` on an exact hit is skipped (it would fail here: no lockfile, no network) ---
+    const doc3 = fakeRunDoc({ id: 'run-3', workspacePath: path.join(tmpDir, 'run-3'), artifactsPath: path.join(artifactsDir, 'run-3'), logPath: path.join(artifactsDir, 'run-3', 'run.log') });
+    vi.spyOn(ExecutionRun, 'create').mockResolvedValueOnce(doc3 as never);
+    released = waitForReleaseLock();
+    await triggerExecutionRun(
+      {
+        ...baseInput,
+        setup: { command: 'npm', args: ['ci'] },
+        run: { command: 'node', args: ['-e', "process.exit(require('fs').existsSync('node_modules/marker.txt') ? 0 : 1)"] },
+      },
+      automation,
+    );
+    await released;
+    expect(doc3.status).toBe('passed');
+    expect((doc3.stages as { name: string; status: string }[]).find((s) => s.name === 'installing')?.status).toBe('skipped');
+    expect(fs.existsSync(path.join(tmpDir, '.cache', doc1.cacheKey as string, 'marker.txt'))).toBe(true);
+  }, 30_000); // three real runs, each cloning and spawning node
 
   it('leaves the not-implemented stub in place when automation.repoUrl is unset', async () => {
     const doc = fakeRunDoc();
@@ -1172,13 +1191,13 @@ describe('npm cache snapshot', () => {
     expect(isCompleteCache(dir)).toBe(true);
   });
 
-  it('writes the entry via a temp dir and leaves no temp debris behind', async () => {
+  it('moves the tree in already marked complete, leaving nothing behind', async () => {
     const repo = path.join(tmpDir, 'repo');
     fs.mkdirSync(path.join(repo, 'node_modules', 'pkg'), { recursive: true });
     fs.writeFileSync(path.join(repo, 'node_modules', 'pkg', 'index.js'), 'module.exports = 1');
     const cacheDir = path.join(tmpDir, '.cache', 'key1');
 
-    await saveCacheIfMissing(repo, cacheDir);
+    await moveIntoCache(repo, cacheDir);
 
     expect(isCompleteCache(cacheDir)).toBe(true);
     expect(fs.existsSync(path.join(cacheDir, 'pkg', 'index.js'))).toBe(true);
@@ -1192,7 +1211,7 @@ describe('npm cache snapshot', () => {
     const cacheDir = path.join(tmpDir, '.cache', 'key2');
     fs.mkdirSync(path.join(cacheDir, 'partial'), { recursive: true }); // no marker: interrupted copy
 
-    await saveCacheIfMissing(repo, cacheDir);
+    await moveIntoCache(repo, cacheDir);
 
     expect(isCompleteCache(cacheDir)).toBe(true);
     expect(fs.existsSync(path.join(cacheDir, 'partial'))).toBe(false);

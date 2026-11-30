@@ -29,6 +29,7 @@ import { ALLURE_RESULTS_DIRNAME } from './allure-summary';
 import { failedTestSelection, selectionArgs } from './rerun-selection';
 import { clearStuckScenarios, getStatusTree } from './scenario-status/scenario-status.service';
 import { getCombinedResults } from './combined-results';
+import { ATTACHMENT_IMAGE, readScenarioDetails } from './scenario-details';
 import type { JwtPayload } from 'fastify-auth-kit';
 import { AppError, ForbiddenError, NotFoundError, ValidationError } from '../../common/errors/app-error';
 import { REPORT_CSP_DIRECTIVES } from '../../common/content-security-policy';
@@ -628,6 +629,29 @@ export const executionRoutes: FastifyPluginAsync = async (app) => {
       throw new NotFoundError('No such evidence for this run.', 'EVIDENCE_UNAVAILABLE');
     }
     return reply.sendFile(file, path.join(run.artifactsPath, ALLURE_RESULTS_DIRNAME));
+  });
+
+  /** Each scenario of the run with its steps, timings, error and tags, from the kept raw results. */
+  app.get('/:id/scenarios', async (req) => {
+    const { id } = req.params as { id: string };
+    const run = await getExecutionRun(id);
+    if (!run) throw new NotFoundError('Run not found.');
+    if (!run.artifactsPath) return [];
+    return readScenarioDetails(path.join(run.artifactsPath, ALLURE_RESULTS_DIRNAME));
+  });
+
+  /**
+   * A screenshot attached to a step. Only Allure's own `<uuid>-attachment.<image>`
+   * names are served, from the run's kept results; the name is never a path.
+   */
+  app.get('/:id/attachments/:file', async (req, reply) => {
+    const { id, file } = req.params as { id: string; file: string };
+    const run = await getExecutionRun(id);
+    const dir = run?.artifactsPath ? path.join(run.artifactsPath, ALLURE_RESULTS_DIRNAME) : null;
+    if (!dir || !ATTACHMENT_IMAGE.test(file) || !fs.existsSync(path.join(dir, file))) {
+      throw new NotFoundError('No such attachment for this run.', 'ATTACHMENT_UNAVAILABLE');
+    }
+    return reply.header('Cache-Control', 'private, max-age=86400').sendFile(file, dir);
   });
 
   // Cinema: the run's frames, oldest first, and one frame by name.

@@ -375,6 +375,41 @@ export function useCombinedResults(runId: string, enabled: boolean) {
   });
 }
 
+export interface ScenarioStep {
+  name: string;
+  status: string;
+  durationMs: number | null;
+  error: string | null;
+  images: string[];
+  steps: ScenarioStep[];
+}
+
+export interface ScenarioDetail {
+  id: string;
+  title: string;
+  feature: string | null;
+  status: string;
+  start: number | null;
+  durationMs: number | null;
+  tags: string[];
+  description: string | null;
+  parameters: { name: string; value: string }[];
+  error: { message: string; trace: string | null } | null;
+  steps: ScenarioStep[];
+  images: string[];
+  retries: number;
+}
+
+/** Each scenario of a run with its steps; polled while the run is going (results land as it runs). */
+export function useRunScenarios(runId: string, live: boolean) {
+  return useQuery({
+    queryKey: ['runs', runId, 'scenarios'],
+    enabled: runId.length > 0,
+    refetchInterval: live ? 5000 : false,
+    queryFn: async () => (await api.get<ScenarioDetail[]>(`/execution/${runId}/scenarios`)).data,
+  });
+}
+
 export interface RunFrame {
   name: string;
   /** When the frame was taken (ms since the epoch). */

@@ -392,3 +392,9 @@ To load new agent code I killed the running agent and started it again with `npm
 
 **Rule:** check `git diff --stat` after any formatter run; format only new files, or only when the file was clean before.
 
+## 2026-11-30 — I removed a wasted copy and left every run with no cache
+
+Runs copied the dependency cache in (41 s) and then `npm ci` deleted it. I skipped the restore and the save for `npm ci`, which removed the waste but also the cache: every run installed cold (82 s on the owner's run), and the owner noticed before I did. The right fix was the other half: on an exact hit (the key covers the lockfile) skip `npm ci`, and move the cache by rename instead of copying (37 to 50 s on Windows; deleting the copy took as long again).
+
+**Rule:** judge a performance fix by the whole run's time before and after, measured live, not by the one step it removes. If a cache step is wasted, ask what makes the cache useless and fix that, rather than turning the cache off.
+

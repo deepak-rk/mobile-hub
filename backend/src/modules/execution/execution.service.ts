@@ -53,6 +53,7 @@ import {
   ErrorClass,
 } from './execution-run.model';
 import { publishExecutionEvent } from './execution.events';
+import { generateRunReport } from './run-archives';
 import { ConflictError, NotFoundError, ValidationError } from '../../common/errors/app-error';
 
 export class RunNotCancellableError extends ConflictError {
@@ -702,8 +703,8 @@ export function computeCacheKey(
  * Thin, honest node_modules cache keyed by `computeCacheKey` above. A hit
  * copies straight into `repoDir/node_modules`; a miss is NOT an error — it is
  * the legitimate first-run state, logged plainly rather than silently claimed
- * as a hit. `saveCacheIfMissing` populates the cache after a successful
- * `setup` so the *next* run with the same key gets a real hit.
+ * as a hit. `moveIntoCache` stores the tree when the run ends, so the
+ * *next* run with the same key gets a real hit.
  */
 /**
  * Copies `src` into `dest` one top-level entry at a time, checking
@@ -775,11 +776,18 @@ export function nearestCacheEntry(
 }
 
 /**
- * Restores node_modules for this checkout. On a hit the entry is load-checked
- * (`loadCheck`, importing the runner): a tree that copies fine but does not
- * load (a native addon built elsewhere, a truncated package) is dropped from
- * the cache and the run continues as a miss, rather than failing every run
- * with that key. On a miss, `seed` allows starting from the nearest entry
+ * Restores node_modules for this checkout. An exact hit is *moved* into the
+ * checkout (one rename) and moved back when the run ends (`moveIntoCache`):
+ * copying it file by file took 37 to 50 s live on Windows, longer than the
+ * install it was meant to save, and deleting the copy afterwards took as long
+ * again. While a run holds the entry, a second run with the same key misses
+ * and installs; the cache is never shared by two live runs.
+ *
+ * The entry is load-checked (`loadCheck`, importing the runner): a tree that
+ * does not load (a native addon built elsewhere, a truncated package) is
+ * dropped and the run continues as a miss. `taken` says the checkout now
+ * holds exactly what the lockfile describes, so `npm ci` can be skipped.
+ * On a miss, `seed` allows starting from a copy of the nearest entry
  * (pointless before `npm ci`, which deletes node_modules first).
  */
 async function restoreCache(
@@ -788,7 +796,7 @@ async function restoreCache(
   logStream: fs.WriteStream,
   isCancelled: () => boolean,
   options: { seed: boolean; loadCheck: (() => Promise<boolean>) | null } = { seed: false, loadCheck: null },
-): Promise<{ cacheDir: string | null; completed: boolean }> {
+): Promise<{ cacheDir: string | null; completed: boolean; taken: boolean }> {
   const cacheKey = computeCacheKey(repoDir);
   run.cacheKey = cacheKey;
 
@@ -796,7 +804,7 @@ async function restoreCache(
     const line = 'restoring_cache: no package.json found — nothing to key a cache on\n';
     logStream.write(line);
     publishExecutionEvent(run.id as string, { type: 'log', line });
-    return { cacheDir: null, completed: true };
+    return { cacheDir: null, completed: true, taken: false };
   }
 
   const cacheDir = path.join(env.EXECUTIONS_DIR, '.cache', cacheKey);
@@ -816,26 +824,32 @@ async function restoreCache(
   const nodeModules = path.join(repoDir, 'node_modules');
 
   if (hit) {
-    if (!(await copyDirCancellable(cacheDir, nodeModules, isCancelled))) return { cacheDir, completed: false };
+    try {
+      // Fails when another run took the entry a moment ago: then this is a miss.
+      await fs.promises.rename(cacheDir, nodeModules);
+    } catch {
+      say(`restoring_cache: cache ${cacheKey} is in use by another run; installing instead\n`);
+      return { cacheDir, completed: true, taken: false };
+    }
     if (options.loadCheck && !(await options.loadCheck())) {
       say(`restoring_cache: the cached dependencies do not load here; dropping cache ${cacheKey} and installing fresh\n`);
       fs.rmSync(nodeModules, { recursive: true, force: true });
-      fs.rmSync(cacheDir, { recursive: true, force: true });
+      return { cacheDir, completed: true, taken: false };
     }
-    return { cacheDir, completed: true };
+    return { cacheDir, completed: true, taken: true };
   }
 
   if (options.seed) {
     const near = nearestCacheEntry(path.dirname(cacheDir), packageName(repoDir));
     if (near) {
       say(`restoring_cache: starting from the nearest cache (${path.basename(near)}); the install brings it up to date\n`);
-      if (!(await copyDirCancellable(near, nodeModules, isCancelled))) return { cacheDir, completed: false };
+      if (!(await copyDirCancellable(near, nodeModules, isCancelled))) return { cacheDir, completed: false, taken: false };
       // The seed's own bookkeeping files must not end up in the new entry.
       fs.rmSync(path.join(nodeModules, CACHE_COMPLETE_MARKER), { force: true });
       fs.rmSync(path.join(nodeModules, CACHE_META_FILE), { force: true });
     }
   }
-  return { cacheDir, completed: true };
+  return { cacheDir, completed: true, taken: false };
 }
 
 /** The directory name a runner's Allure reporter writes, per docs/modules/execution.md. */
@@ -1000,6 +1014,38 @@ async function collectAllureReport(run: IExecutionRun, logStream: fs.WriteStream
 }
 
 /**
+ * Builds the run's HTML report from its kept raw results when the runner did
+ * not write one (the usual WebdriverIO setup writes raw results only, so no
+ * run had a report). Uses the project's own Allure while the checkout's
+ * node_modules is still in place. Best-effort: a missing report never
+ * changes a run's result.
+ */
+async function buildRunReport(run: IExecutionRun, logStream: fs.WriteStream, projectDir: string): Promise<void> {
+  if (!run.artifactsPath || run.reportPath) return;
+  const results = path.join(run.artifactsPath, ALLURE_RESULTS_DIRNAME);
+  let any = false;
+  try {
+    any = fs.readdirSync(results).some((f) => f.endsWith('-result.json'));
+  } catch {
+    return; // no raw results kept: nothing to build from
+  }
+  if (!any) return;
+  const say = (line: string): void => {
+    logStream.write(line);
+    publishExecutionEvent(run.id as string, { type: 'log', line });
+  };
+  const dest = path.join(run.artifactsPath, ALLURE_REPORT_DIRNAME);
+  const started = Date.now();
+  const built = await generateRunReport(results, dest, [path.join(projectDir, 'node_modules')]);
+  if (built.ok) {
+    run.reportPath = dest;
+    say(`report: built the Allure report from this run's results in ${((Date.now() - started) / 1000).toFixed(1)} s\n`);
+  } else {
+    say(`report: no Allure report: ${built.reason}\n`);
+  }
+}
+
+/**
  * Records the commit the run actually executed against.
  *
  * `branch` alone does not identify what ran: a branch moves, so two runs of
@@ -1039,49 +1085,43 @@ export function isCompleteCache(cacheDir: string): boolean {
   return fs.existsSync(path.join(cacheDir, CACHE_COMPLETE_MARKER));
 }
 
-/**
- * Snapshots `node_modules` into the shared cache atomically: copy into a
- * private temp directory, mark it complete, then rename into place.
- *
- * Was a direct copy into the final directory, with "the directory exists"
- * as the hit test. A crash, a cancel, or a second run with the same key
- * part-way through left a half-copied tree that then passed as a valid hit
- * for every later run, permanently — and a concurrent run could restore from
- * the directory while it was still being written. A production device farm
- * in this domain hit exactly this: a half-copied cache entry passed its
- * integrity check and every run with that key failed with
- * `Cannot find module` until the entry was found and deleted by hand.
- *
- * Exported for testing.
- */
 /** True for an install command that empties node_modules before it runs (`npm ci`). Exported for testing. */
 export function deletesNodeModules(setup: RunCommand | null | undefined): boolean {
   return setup?.command === 'npm' && setup.args[0] === 'ci';
 }
 
-export async function saveCacheIfMissing(repoDir: string, cacheDir: string | null): Promise<void> {
-  if (!cacheDir || isCompleteCache(cacheDir)) return;
+/**
+ * Moves a finished run's `node_modules` into the shared cache with one
+ * rename, already marked complete, so an entry is whole the instant it
+ * appears. Called when the run ends, never before the tests: the checkout
+ * still needs the tree until then.
+ *
+ * Was a copy into a temp directory then a rename (and before that a direct
+ * copy, whose half-written trees passed as hits: a production device farm in
+ * this domain had every run with one key fail with `Cannot find module`
+ * until the entry was deleted by hand). The marker-before-rename keeps that
+ * guarantee; moving instead of copying removes a 37 to 50 s copy per run.
+ * Returns whether the entry was stored. Exported for testing.
+ */
+export async function moveIntoCache(repoDir: string, cacheDir: string | null): Promise<boolean> {
+  if (!cacheDir || isCompleteCache(cacheDir)) return false;
   const nodeModules = path.join(repoDir, 'node_modules');
-  if (!fs.existsSync(nodeModules)) return;
-  await fs.promises.mkdir(path.dirname(cacheDir), { recursive: true });
-
-  const tmp = `${cacheDir}.tmp-${process.pid}-${crypto.randomBytes(4).toString('hex')}`;
+  if (!fs.existsSync(nodeModules)) return false;
   try {
-    await fs.promises.cp(nodeModules, tmp, { recursive: true });
+    await fs.promises.mkdir(path.dirname(cacheDir), { recursive: true });
     const meta: CacheMeta = { name: packageName(repoDir), platform: process.platform, node: process.version, savedAt: new Date().toISOString() };
-    fs.writeFileSync(path.join(tmp, CACHE_META_FILE), JSON.stringify(meta));
-    fs.writeFileSync(path.join(tmp, CACHE_COMPLETE_MARKER), new Date().toISOString());
-    // An incomplete entry from before this fix (no marker) is not a cache, it
-    // is debris in the way — remove it so the rename can land.
-    if (fs.existsSync(cacheDir) && !isCompleteCache(cacheDir))
-      fs.rmSync(cacheDir, { recursive: true, force: true });
-    await fs.promises.rename(tmp, cacheDir);
+    fs.writeFileSync(path.join(nodeModules, CACHE_META_FILE), JSON.stringify(meta));
+    fs.writeFileSync(path.join(nodeModules, CACHE_COMPLETE_MARKER), new Date().toISOString());
+    // A directory without the marker (a crash from before this design) is
+    // debris in the way, not a cache.
+    if (fs.existsSync(cacheDir) && !isCompleteCache(cacheDir)) fs.rmSync(cacheDir, { recursive: true, force: true });
+    await fs.promises.rename(nodeModules, cacheDir);
+    return true;
   } catch {
-    // Lost the race to another run with the same key (its rename landed first)
-    // or the copy failed. Either way the cache is no worse than before; never
+    // Another run with the same key stored its tree first, or the rename was
+    // refused (a file held open). The cache is no worse than before; never
     // fail a run over a cache write.
-  } finally {
-    fs.rmSync(tmp, { recursive: true, force: true });
+    return false;
   }
 }
 
@@ -1102,6 +1142,10 @@ async function runExecution(
   // it below, in which case they move to run inside the checkout instead.
   let cwd = run.workspacePath;
   let cacheDir: string | null = null;
+  // Set once the checkout's node_modules is exactly what its cache key
+  // describes (taken from the cache, or installed by a successful setup), so
+  // the end of the run may move it into the cache.
+  let cacheable = false;
   // Built once the Appium endpoint is known, so the runner and the install
   // step share one environment and one redactor.
   let runEnv = buildRunEnvironment({ configured: automation.env, variant: run.variant, suite: run.suite });
@@ -1164,31 +1208,33 @@ async function runExecution(
       cwd = repoDir;
       await recordCommit(run, repoDir);
 
-      if (deletesNodeModules(input.setup)) {
-        // `npm ci` removes node_modules before installing, so a restored cache
-        // is copied in only to be deleted: measured live, a 41 s copy before
-        // a 25 s install that threw it away. No restore, and no save either.
-        logStream.write('restoring_cache: skipped, the install step (npm ci) removes node_modules first\n');
-        await setStage(run, 'restoring_cache', 'skipped');
-      } else {
-        await setStage(run, 'restoring_cache', 'running');
-        const runnerPkg = runnerModule(automation.runner);
-        const restored = await restoreCache(run, repoDir, logStream, () => cancelledRuns.has(runId), {
-          seed: Boolean(input.setup),
-          loadCheck: runnerPkg ? () => runnerLoads(repoDir, runnerPkg) : null,
-        });
-        cacheDir = restored.cacheDir;
-        await run.save(); // persist cacheKey set inside restoreCache
-        if (!restored.completed) {
-          await setStage(run, 'restoring_cache', 'error', 'cancelled');
-          await setStatus(run, 'cancelled');
-          return;
-        }
-        await setStage(run, 'restoring_cache', 'done');
+      await setStage(run, 'restoring_cache', 'running');
+      const runnerPkg = runnerModule(automation.runner);
+      const restored = await restoreCache(run, repoDir, logStream, () => cancelledRuns.has(runId), {
+        // `npm ci` deletes node_modules first, so a partial seed is wasted on it.
+        seed: Boolean(input.setup) && !deletesNodeModules(input.setup),
+        loadCheck: runnerPkg ? () => runnerLoads(repoDir, runnerPkg) : null,
+      });
+      cacheDir = restored.cacheDir;
+      cacheable = restored.taken;
+      await run.save(); // persist cacheKey set inside restoreCache
+      if (!restored.completed) {
+        await setStage(run, 'restoring_cache', 'error', 'cancelled');
+        await setStatus(run, 'cancelled');
+        return;
       }
+      await setStage(run, 'restoring_cache', 'done');
     }
 
-    if (input.setup && !cancelledRuns.has(runId)) {
+    // The cache key covers package.json, the lockfile, the platform and Node,
+    // so an exact hit is what `npm ci` would build: running it would only
+    // delete the tree and download it again.
+    if (cacheable && deletesNodeModules(input.setup) && !cancelledRuns.has(runId)) {
+      const line = 'installing: skipped, node_modules came from the cache for this exact lockfile\n';
+      logStream.write(line);
+      publishExecutionEvent(runId, { type: 'log', line });
+      await setStage(run, 'installing', 'skipped');
+    } else if (input.setup && !cancelledRuns.has(runId)) {
       await setStage(run, 'installing', 'running');
       const gotSlot = await acquirePrepSlot(
         () => cancelledRuns.has(runId),
@@ -1229,7 +1275,7 @@ async function runExecution(
       } finally {
         releasePrepSlot();
       }
-      await saveCacheIfMissing(cwd, cacheDir);
+      cacheable = true;
     }
 
     if (run.buildId && !cancelledRuns.has(runId)) {
@@ -1390,9 +1436,18 @@ async function runExecution(
     // workspace is removed below — the report lives inside the workspace until
     // this copies it out. Both orderings are load-bearing.
     await collectAllureReport(run, logStream);
+    // Before the dependencies are moved to the cache below: it runs the
+    // project's own Allure from them.
+    await buildRunReport(run, logStream, cwd);
     // Before `run.save()` and before the workspace is removed, for the same
     // two reasons as the report above.
     collectTestSummary(run, logStream);
+    // Before the workspace is removed below. Only when the package files are
+    // unchanged since the key was taken: a run that edited them holds a tree
+    // for some other key.
+    if (cacheable && run.cacheKey && computeCacheKey(cwd) === run.cacheKey && (await moveIntoCache(cwd, cacheDir))) {
+      logStream.write(`saving_cache: node_modules kept for the next run (${run.cacheKey})\n`);
+    }
 
     // Appium servers here are one-per-device and long-lived (reused across
     // many runs), so killing this run's process tree does not close any
@@ -1637,7 +1692,7 @@ export async function recoverOrphanedRuns(
 
 /**
  * Removes `<key>.tmp-*` snapshot directories left in the npm cache by a
- * process that died mid-copy (`saveCacheIfMissing` cleans up its own temp dir
+ * process that died mid-copy (the old copy-based snapshot cleaned up its own temp dir
  * in `finally`, which a crash or kill never reaches). They are never read —
  * restore only trusts the completion marker — but each one is a full
  * `node_modules` copy, so left alone they fill the disk. The production farm

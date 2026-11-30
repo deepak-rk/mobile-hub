@@ -44,7 +44,10 @@ export type StatusKind =
   | 'scheduled'
   | 'executing'
   | 'completed'
-  | 'partial';
+  | 'partial'
+  // a test's own result (Allure): broken = errored rather than asserted false
+  | 'broken'
+  | 'skipped';
 
 interface StatusMeta {
   label: string;
@@ -112,6 +115,8 @@ export const statusMeta: Record<StatusKind, StatusMeta> = {
   executing: { label: 'Executing', token: '--status-running', icon: icons.running, active: true },
   completed: { label: 'Completed', token: '--status-passed', icon: icons.passed },
   partial: { label: 'Partial', token: '--status-smoke', icon: icons.warning },
+  broken: { label: 'Broken', token: '--status-smoke', icon: icons.warning },
+  skipped: { label: 'Skipped', token: '--status-cancelled', icon: icons.dot },
 };
 
 /**
