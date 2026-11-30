@@ -1,94 +1,79 @@
-import { describe, it, expect, beforeEach } from 'vitest';
-import { renderHook, act } from '@testing-library/react';
-import { resolvePresetDevice, useRunPresets, type RunPresetInput } from './useRunPresets';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { createElement, type ReactNode } from 'react';
+import { renderHook, act, waitFor } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { resolvePresetDevice, useRunPresets, type RunPreset } from './useRunPresets';
 
-const STORAGE_KEY = 'mh_execution_presets';
+const hub: { presets: Array<Record<string, unknown>>; failGet: boolean; failPut: boolean } = { presets: [], failGet: false, failPut: false };
+vi.mock('@/services/api', () => ({
+  api: {
+    get: vi.fn(async () => {
+      if (hub.failGet) throw new Error('offline');
+      return { data: hub.presets };
+    }),
+    put: vi.fn(async (url: string, body: Record<string, unknown>) => {
+      if (hub.failPut) throw new Error('forbidden');
+      const name = decodeURIComponent(url.split('/').pop() ?? '');
+      hub.presets = [...hub.presets.filter((p) => p.name !== name), { ...body, name, _id: name, updatedAt: new Date().toISOString() }];
+      return { data: {} };
+    }),
+    delete: vi.fn(async (url: string) => {
+      const name = decodeURIComponent(url.split('/').pop() ?? '');
+      hub.presets = hub.presets.filter((p) => p.name !== name);
+      return { data: undefined };
+    }),
+  },
+}));
 
-const sample: RunPresetInput = {
-  name: 'Nightly regression',
-  project: 'checkout-app',
-  branch: 'main',
-  suite: 'regression',
-  machineId: 'host-a',
-  deviceUdid: 'emulator-5554',
-  setupCmd: 'npm ci',
-  runCmd: 'npx wdio run wdio.conf.js',
-};
+const KEY = 'mh_execution_presets';
+const input = { name: 'nightly', project: 'demo', branch: 'main', suite: '@smoke', machineId: 'host-a', deviceUdid: 'emulator-5554', setupCmd: '', runCmd: '' };
+
+function wrapper({ children }: { children: ReactNode }) {
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return createElement(QueryClientProvider, { client: qc }, children);
+}
 
 beforeEach(() => {
+  hub.presets = [];
+  hub.failGet = false;
+  hub.failPut = false;
   localStorage.clear();
 });
 
-describe('useRunPresets', () => {
-  it('starts empty when nothing is saved yet', () => {
-    const { result } = renderHook(() => useRunPresets());
-    expect(result.current.presets).toEqual([]);
+describe('useRunPresets (shared on the hub)', () => {
+  it('saves to the hub, replaces under the same name, lists by name and deletes', async () => {
+    const { result } = renderHook(() => useRunPresets(), { wrapper });
+    act(() => result.current.savePreset(input));
+    act(() => result.current.savePreset({ ...input, name: 'alpha' }));
+    await waitFor(() => expect(result.current.presets.map((p) => p.name)).toEqual(['alpha', 'nightly']));
+    act(() => result.current.savePreset({ ...input, suite: '@regression' }));
+    await waitFor(() => expect(result.current.presets.find((p) => p.name === 'nightly')?.suite).toBe('@regression'));
+    act(() => result.current.deletePreset('alpha'));
+    await waitFor(() => expect(result.current.presets.map((p) => p.name)).toEqual(['nightly']));
   });
 
-  it('saves a preset and persists it to localStorage', () => {
-    const { result } = renderHook(() => useRunPresets());
-
-    act(() => result.current.savePreset(sample));
-
-    expect(result.current.presets).toHaveLength(1);
-    expect(result.current.presets[0]).toMatchObject(sample);
-    expect(result.current.presets[0].id).toBeTruthy();
-    expect(result.current.presets[0].savedAt).toBeTruthy();
-
-    const stored: unknown = JSON.parse(localStorage.getItem(STORAGE_KEY)!);
-    expect(stored).toHaveLength(1);
+  it('uploads presets this browser saved before, once, then clears them locally', async () => {
+    const legacy: RunPreset[] = [{ ...input, id: 'old', savedAt: '2026-01-01' }];
+    localStorage.setItem(KEY, JSON.stringify(legacy));
+    const { result } = renderHook(() => useRunPresets(), { wrapper });
+    await waitFor(() => expect(hub.presets.map((p) => p.name)).toEqual(['nightly']));
+    await waitFor(() => expect(localStorage.getItem(KEY)).toBeNull());
+    expect(result.current.presets.map((p) => p.name)).toEqual(['nightly']);
   });
 
-  it('saving under an existing name overwrites rather than duplicating', () => {
-    const { result } = renderHook(() => useRunPresets());
-
-    act(() => result.current.savePreset(sample));
-    const firstId = result.current.presets[0].id;
-    act(() => result.current.savePreset({ ...sample, runCmd: 'npx wdio run smoke.conf.js' }));
-
-    expect(result.current.presets).toHaveLength(1);
-    expect(result.current.presets[0].id).not.toBe(firstId); // a fresh save, not a mutation
-    expect(result.current.presets[0].runCmd).toBe('npx wdio run smoke.conf.js');
+  it('keeps local presets, and shows them, when the hub cannot take them', async () => {
+    hub.failPut = true;
+    localStorage.setItem(KEY, JSON.stringify([{ ...input, id: 'old', savedAt: '2026-01-01' }]));
+    const { result } = renderHook(() => useRunPresets(), { wrapper });
+    await waitFor(() => expect(result.current.presets.map((p) => p.name)).toEqual(['nightly']));
+    expect(localStorage.getItem(KEY)).not.toBeNull();
   });
 
-  it('deletes a preset by id', () => {
-    const { result } = renderHook(() => useRunPresets());
-    act(() => result.current.savePreset(sample));
-    const id = result.current.presets[0].id;
-
-    act(() => result.current.deletePreset(id));
-
-    expect(result.current.presets).toEqual([]);
-    expect(JSON.parse(localStorage.getItem(STORAGE_KEY)!)).toEqual([]);
-  });
-
-  it('deleting an id that does not exist is a harmless no-op', () => {
-    const { result } = renderHook(() => useRunPresets());
-    act(() => result.current.savePreset(sample));
-
-    act(() => result.current.deletePreset('does-not-exist'));
-
-    expect(result.current.presets).toHaveLength(1);
-  });
-
-  it('keeps presets sorted by name', () => {
-    const { result } = renderHook(() => useRunPresets());
-    act(() => result.current.savePreset({ ...sample, name: 'Zebra suite' }));
-    act(() => result.current.savePreset({ ...sample, name: 'Alpha suite' }));
-
-    expect(result.current.presets.map((p) => p.name)).toEqual(['Alpha suite', 'Zebra suite']);
-  });
-
-  it('degrades to empty instead of crashing when localStorage holds malformed JSON', () => {
-    localStorage.setItem(STORAGE_KEY, '{not valid json');
-    const { result } = renderHook(() => useRunPresets());
-    expect(result.current.presets).toEqual([]);
-  });
-
-  it('degrades to empty instead of crashing when localStorage holds a non-array value', () => {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({ not: 'an array' }));
-    const { result } = renderHook(() => useRunPresets());
-    expect(result.current.presets).toEqual([]);
+  it('still shows local presets when the hub is unreachable', async () => {
+    hub.failGet = true;
+    localStorage.setItem(KEY, JSON.stringify([{ ...input, id: 'old', savedAt: '2026-01-01' }]));
+    const { result } = renderHook(() => useRunPresets(), { wrapper });
+    await waitFor(() => expect(result.current.presets.map((p) => p.name)).toEqual(['nightly']));
   });
 });
 
@@ -120,14 +105,14 @@ describe('resolvePresetDevice', () => {
 });
 
 describe('legacy presets', () => {
-  it('still load when saved before presets carried a machineId', () => {
-    const legacy: Partial<RunPresetInput> = { ...sample };
+  it('still load when saved before presets carried a machineId, and upload without one', async () => {
+    const legacy: Record<string, unknown> = { ...input, id: 'old', savedAt: '2026-01-01T00:00:00.000Z' };
     delete legacy.machineId;
-    localStorage.setItem(STORAGE_KEY, JSON.stringify([{ ...legacy, id: 'old', savedAt: '2026-01-01T00:00:00.000Z' }]));
-
-    const { result } = renderHook(() => useRunPresets());
-
-    expect(result.current.presets).toHaveLength(1);
+    localStorage.setItem(KEY, JSON.stringify([legacy]));
+    const { result } = renderHook(() => useRunPresets(), { wrapper });
+    await waitFor(() => expect(hub.presets).toHaveLength(1));
+    expect(hub.presets[0].machineId).toBeNull();
+    await waitFor(() => expect(result.current.presets).toHaveLength(1));
     expect(result.current.presets[0].machineId).toBeUndefined();
     expect(result.current.presets[0].deviceUdid).toBe('emulator-5554');
   });

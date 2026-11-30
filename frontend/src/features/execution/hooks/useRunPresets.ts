@@ -1,4 +1,6 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { api } from '@/services/api';
 
 /** `mh_` prefix matches the naming already used for `services/api.ts`'s `TOKEN_STORAGE_KEY`. */
 const STORAGE_KEY = 'mh_execution_presets';
@@ -53,49 +55,114 @@ function readPresets(): RunPreset[] {
   }
 }
 
-function writePresets(presets: RunPreset[]): void {
+function clearLocalPresets(): void {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(presets));
+    localStorage.removeItem(STORAGE_KEY);
   } catch {
-    // Best-effort only (private browsing / full quota) — losing a preset save
-    // shouldn't break the trigger form.
+    // Nothing to do: the next load tries again.
   }
 }
 
-function generateId(): string {
-  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+/** A preset as the hub stores it. */
+interface ServerPreset {
+  _id: string;
+  name: string;
+  project: string;
+  branch: string;
+  variant: string | null;
+  suite: string;
+  machineId: string | null;
+  deviceUdid: string;
+  setupCmd: string;
+  runCmd: string;
+  updatedAt: string;
 }
 
+function fromServer(p: ServerPreset): RunPreset {
+  return {
+    // Presets are keyed by name on the hub: saving under a name replaces it.
+    id: p.name,
+    name: p.name,
+    project: p.project,
+    branch: p.branch,
+    ...(p.variant ? { variant: p.variant } : {}),
+    suite: p.suite,
+    ...(p.machineId ? { machineId: p.machineId } : {}),
+    deviceUdid: p.deviceUdid,
+    setupCmd: p.setupCmd,
+    runCmd: p.runCmd,
+    savedAt: p.updatedAt,
+  };
+}
+
+function toBody(input: RunPresetInput) {
+  return {
+    project: input.project,
+    branch: input.branch,
+    variant: input.variant ?? null,
+    suite: input.suite,
+    machineId: input.machineId || null,
+    deviceUdid: input.deviceUdid,
+    setupCmd: input.setupCmd,
+    runCmd: input.runCmd,
+  };
+}
+
+const putPreset = (input: RunPresetInput) => api.put(`/presets/${encodeURIComponent(input.name)}`, toBody(input));
+
 /**
- * Named snapshots of the trigger form's real fields (project/branch/suite/
- * device/setup/run), stored client-side only. There is no user-preset
- * backend endpoint (confirmed against `execution.routes.ts`) and this task
- * deliberately doesn't add one, so presets live in `localStorage` and are
- * per-browser, not shared across sessions or users.
+ * Named snapshots of the trigger form, shared on the hub (`/api/presets`)
+ * rather than kept in one browser. Presets this browser saved before they
+ * moved to the hub are uploaded once (those whose name the hub does not have
+ * yet) and then removed locally; if that fails (offline, or a viewer without
+ * the role), they stay local and still show. Saving under an existing name
+ * replaces it, as before.
  */
 export function useRunPresets() {
-  const [presets, setPresets] = useState<RunPreset[]>(() => readPresets());
+  const qc = useQueryClient();
+  const { data, isError } = useQuery({
+    queryKey: ['presets'],
+    queryFn: async () => (await api.get<ServerPreset[]>('/presets')).data,
+  });
+  const migrated = useRef(false);
 
-  const savePreset = useCallback((input: RunPresetInput) => {
-    setPresets((prev) => {
-      // Saving under a name that already exists overwrites it, rather than
-      // silently accumulating duplicates.
-      const next = [
-        ...prev.filter((p) => p.name !== input.name),
-        { ...input, id: generateId(), savedAt: new Date().toISOString() },
-      ].sort((a, b) => a.name.localeCompare(b.name));
-      writePresets(next);
-      return next;
-    });
-  }, []);
+  useEffect(() => {
+    if (!data || migrated.current) return;
+    migrated.current = true;
+    const local = readPresets();
+    if (local.length === 0) return;
+    const onHub = new Set(data.map((p) => p.name));
+    Promise.all(local.filter((p) => !onHub.has(p.name)).map((p) => putPreset(p)))
+      .then(() => {
+        clearLocalPresets();
+        void qc.invalidateQueries({ queryKey: ['presets'] });
+      })
+      .catch(() => {
+        // Kept locally; shown below and tried again on the next load.
+      });
+  }, [data, qc]);
 
-  const deletePreset = useCallback((id: string) => {
-    setPresets((prev) => {
-      const next = prev.filter((p) => p.id !== id);
-      writePresets(next);
-      return next;
-    });
-  }, []);
+  const local = readPresets();
+  const fromHub = (data ?? []).map(fromServer);
+  const hubNames = new Set(fromHub.map((p) => p.name));
+  // Until the hub has them (or when it cannot be reached), local ones still show.
+  const presets = [...fromHub, ...(isError || data ? local.filter((p) => !hubNames.has(p.name)) : local)].sort((a, b) =>
+    a.name.localeCompare(b.name),
+  );
+
+  const save = useMutation({
+    mutationFn: putPreset,
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ['presets'] }),
+  });
+  const remove = useMutation({
+    mutationFn: async (name: string) => {
+      await api.delete(`/presets/${encodeURIComponent(name)}`);
+    },
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ['presets'] }),
+  });
+
+  const savePreset = useCallback((input: RunPresetInput) => save.mutate(input), [save]);
+  const deletePreset = useCallback((id: string) => remove.mutate(id), [remove]);
 
   return { presets, savePreset, deletePreset };
 }
