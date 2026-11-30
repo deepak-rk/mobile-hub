@@ -1,4 +1,5 @@
-import { describe, it, expect, vi, afterEach } from 'vitest';
+import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
+import { Device } from '../devices/device.model';
 import { UninstallRun } from './uninstall-run.model';
 import * as devicesService from '../devices/devices.service';
 import {
@@ -11,6 +12,12 @@ import {
 
 afterEach(() => {
   vi.restoreAllMocks();
+});
+// The device lock an uninstall takes (and releases); no database here.
+beforeEach(() => {
+  vi.spyOn(Device, 'findOne').mockReturnValue({ select: () => Promise.resolve(null) } as never);
+  vi.spyOn(Device, 'findOneAndUpdate').mockResolvedValue({} as never);
+  vi.spyOn(Device, 'updateOne').mockResolvedValue({} as never);
 });
 
 describe('triggerUninstallRun', () => {

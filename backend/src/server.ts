@@ -1,4 +1,5 @@
 import { expireDeviceJobs, sweepJobArtifacts } from './modules/device-jobs/device-jobs.service';
+import { releaseFinishedUninstallLocks } from './modules/device-installs/uninstall-runs.service';
 import { tickSchedules, defaultFire, defaultPrewarm } from './modules/schedules/schedules.service';
 import { releaseFinishedInstallLocks } from './modules/device-installs/install-runs.service';
 import { buildApp } from './app';
@@ -187,6 +188,13 @@ async function start(): Promise<void> {
       })
       .catch((err: unknown) => {
         app.log.error(err, 'Device job expiry sweep failed');
+      });
+    releaseFinishedUninstallLocks()
+      .then((released) => {
+        if (released > 0) app.log.warn(`Released ${released} device lock(s) held by uninstalls that had already ended`);
+      })
+      .catch((err: unknown) => {
+        app.log.error(err, 'Uninstall lock sweep failed');
       });
     releaseFinishedInstallLocks()
       .then((released) => {

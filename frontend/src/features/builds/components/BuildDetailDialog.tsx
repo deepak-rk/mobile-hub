@@ -270,7 +270,9 @@ export function BuildDetailDialog({ build, onClose }: { build: Build | null; onC
           </>
         }
       >
-        <p className={styles.error}>{(uninstall.error as ApiError | null)?.message ?? ''}</p>
+        <p className={styles.error} role="alert">
+          {(uninstall.error as ApiError | null)?.message ?? ''}
+        </p>
         <p>
           Removes <Mono>{confirmUninstall?.packageName}</Mono> from{' '}
           {confirmUninstall?.deviceName ?? confirmUninstall?.deviceUdid}, including its data on that device. The

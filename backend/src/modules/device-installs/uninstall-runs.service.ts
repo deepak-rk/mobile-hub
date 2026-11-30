@@ -1,6 +1,9 @@
+import { Types } from 'mongoose';
 import { resolveDevice, findReportedTarget, type DeviceRef } from '../devices/devices.service';
+import { Device } from '../devices/device.model';
 import { UninstallRun, IUninstallRun, UninstallTargetStatus } from './uninstall-run.model';
 import { ValidationError } from '../../common/errors/app-error';
+import { DeviceBusyError } from './install-runs.service';
 
 const IN_FLIGHT_TARGET_STATUSES: UninstallTargetStatus[] = ['queued', 'uninstalling'];
 
@@ -51,12 +54,70 @@ export async function triggerUninstallRun(input: TriggerUninstallRunInput): Prom
     }),
   );
 
-  return UninstallRun.create({
-    packageName: input.packageName,
-    project: input.project,
-    targets,
-    triggeredBy: input.triggeredBy,
-  });
+  // Same rule as installs: an uninstall takes the device lock on every
+  // target, all or nothing, so it never pulls an app out from under a test
+  // run or another person. The requester's own manual lock is kept as it is.
+  const runId = new Types.ObjectId();
+  const lockId = uninstallLockId(runId.toString());
+  const taken: Array<{ machineId: string; udid: string }> = [];
+  const releaseTaken = () => Promise.all(taken.map((t) => releaseUninstallLock(lockId, t.machineId, t.udid)));
+  try {
+    for (const t of targets) {
+      const device = await Device.findOne({ udid: t.deviceUdid, machineId: t.machineId }).select('lock');
+      if (device?.lock) {
+        const reason = device.lock.reason ?? '';
+        if (reason.startsWith('execution:')) throw new DeviceBusyError(t.deviceUdid, 'in use by a test run');
+        if (reason.startsWith('install:') || reason.startsWith('uninstall:')) {
+          throw new DeviceBusyError(t.deviceUdid, 'being installed on already');
+        }
+        if (device.lock.heldBy !== input.triggeredBy) throw new DeviceBusyError(t.deviceUdid, 'held by someone else');
+        continue;
+      }
+      const locked = await Device.findOneAndUpdate(
+        { udid: t.deviceUdid, machineId: t.machineId, lock: null },
+        { lock: { heldBy: input.triggeredBy, sessionId: lockId, acquiredAt: new Date(), reason: lockId }, status: 'in-use' },
+      );
+      if (!locked) throw new DeviceBusyError(t.deviceUdid, 'held by someone else');
+      taken.push({ machineId: t.machineId, udid: t.deviceUdid });
+    }
+    return await UninstallRun.create({
+      _id: runId,
+      packageName: input.packageName,
+      project: input.project,
+      targets,
+      triggeredBy: input.triggeredBy,
+    });
+  } catch (err) {
+    await releaseTaken();
+    throw err;
+  }
+}
+
+export function uninstallLockId(runId: string): string {
+  return `uninstall:${runId}`;
+}
+
+/** Releases a device lock only if this uninstall holds it. */
+async function releaseUninstallLock(lockId: string, machineId: string, udid: string): Promise<void> {
+  await Device.updateOne({ udid, machineId, 'lock.sessionId': lockId }, { lock: null, status: 'idle' });
+}
+
+/** Releases uninstall locks whose target is no longer in flight (ended any way other than its own report). */
+export async function releaseFinishedUninstallLocks(): Promise<number> {
+  const held = await Device.find({ 'lock.sessionId': /^uninstall:/ }).select('udid machineId lock');
+  let released = 0;
+  for (const device of held) {
+    const lockId = device.lock?.sessionId ?? '';
+    const runId = lockId.slice('uninstall:'.length);
+    const run = Types.ObjectId.isValid(runId) ? await UninstallRun.findById(runId).select('targets') : null;
+    const inFlight = run?.targets.some(
+      (t) => t.machineId === device.machineId && t.deviceUdid === device.udid && IN_FLIGHT_TARGET_STATUSES.includes(t.status),
+    );
+    if (inFlight) continue;
+    await releaseUninstallLock(lockId, device.machineId, device.udid);
+    released++;
+  }
+  return released;
 }
 
 export async function listUninstallRuns(filters: {
@@ -151,6 +212,9 @@ export async function reportUninstallTargetProgress(
   if (update.error !== undefined) target.error = update.error;
 
   await run.save();
+  if (update.status === 'done' || update.status === 'error') {
+    await releaseUninstallLock(uninstallLockId(String(run._id)), target.machineId, target.deviceUdid);
+  }
   return run;
 }
 

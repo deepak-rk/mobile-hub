@@ -11,6 +11,9 @@ export default defineConfig({
   },
   server: {
     port: 5173,
+    // Reachable from other devices on the same network (a phone or tablet
+    // opening http://<laptop-ip>:5173), not only from this machine.
+    host: true,
     proxy: {
       '/api': {
         target: 'http://localhost:3000',
