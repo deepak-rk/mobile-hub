@@ -244,3 +244,9 @@
   color: var(--text-tertiary);
 }
 
+.combinedActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}

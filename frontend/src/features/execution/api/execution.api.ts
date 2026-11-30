@@ -352,6 +352,19 @@ export interface CombinedResults {
   unknown: number;
   passRate: number | null;
   testCases: { id: string; name: string; title?: string; status: string; runId: string }[];
+  /** A merged HTML report has been built for this chain. */
+  mergedReport: boolean;
+  /** The hub has an Allure command line to build one. */
+  canBuildReport: boolean;
+}
+
+/** Builds the merged HTML report of a run and its reruns on the hub. */
+export function useBuildCombinedReport(runId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async () => (await api.post(`/execution/${runId}/combined/report`)).data,
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['runs', runId, 'combined'] }),
+  });
 }
 
 export function useCombinedResults(runId: string, enabled: boolean) {

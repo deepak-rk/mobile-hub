@@ -18,6 +18,8 @@ import { subscribeToExecutionEvents } from './execution.events';
 import { resolveInstallCommand, resolveRunCommand } from './automation-commands';
 import { runsToCsv } from './run-export';
 import { listRunFrames, runFramesDir } from '../device-jobs/device-jobs.service';
+import { zipStream } from '../../common/zip';
+import { combinedReportDir, combinedResultsEntries, generateCombinedReport, runArtifactEntries } from './run-archives';
 import { branchRefSchema, discoverSuites, SuiteDiscoveryError } from './suites/suites.service';
 import { discoverBranches, BranchDiscoveryError } from './branches.service';
 import { ExecutionRun } from './execution-run.model';
@@ -263,7 +265,14 @@ export const executionRoutes: FastifyPluginAsync = async (app) => {
   /** One result per test across a run and all its reruns (see combined-results.ts). */
   app.get('/:id/combined', async (req) => {
     const { id } = req.params as { id: string };
-    return getCombinedResults(id);
+    const combined = await getCombinedResults(id);
+    const dir = await combinedReportDir(id);
+    return {
+      ...combined,
+      // So the page links a merged report only when one exists, and offers to build one only when it can.
+      mergedReport: Boolean(dir && fs.existsSync(path.join(dir, 'index.html'))),
+      canBuildReport: Boolean(env.ALLURE_CLI),
+    };
   });
 
   /** "Clear stuck": scenarios held by a run that is no longer in flight go back to ready. */
@@ -528,6 +537,49 @@ export const executionRoutes: FastifyPluginAsync = async (app) => {
     return reply
       .header('access-control-allow-origin', 'null')
       .sendFile(relativePath, run.reportPath);
+  });
+
+  // Everything the run kept, as one ZIP (streamed; nothing buffered whole).
+  app.get('/:id/artifacts.zip', async (req, reply) => {
+    const { id } = req.params as { id: string };
+    const entries = await runArtifactEntries(id);
+    return reply
+      .header('content-type', 'application/zip')
+      .header('content-disposition', `attachment; filename="run-${id}.zip"`)
+      .send(zipStream(entries));
+  });
+
+  // The raw results of this run and all its reruns, merged: `allure generate` on it gives the merged report.
+  app.get('/:id/combined/allure-results.zip', async (req, reply) => {
+    const { id } = req.params as { id: string };
+    const entries = await combinedResultsEntries(id);
+    return reply
+      .header('content-type', 'application/zip')
+      .header('content-disposition', `attachment; filename="combined-results-${id}.zip"`)
+      .send(zipStream(entries));
+  });
+
+  // Builds the merged HTML report on the hub (needs ALLURE_CLI).
+  app.post('/:id/combined/report', { preHandler: app.requireRole('operator', 'admin') }, async (req) => {
+    const { id } = req.params as { id: string };
+    await generateCombinedReport(id);
+    return { ok: true };
+  });
+
+  app.get('/:id/combined/report/*', { helmet: reportHelmet }, async (req, reply) => {
+    const { id } = req.params as { id: string };
+    const dir = await combinedReportDir(id);
+    if (!dir || !fs.existsSync(path.join(dir, 'index.html'))) {
+      throw new NotFoundError('No merged report has been built for these runs.', 'REPORT_UNAVAILABLE');
+    }
+    const relativePath = (req.params as Record<string, string>)['*'] || 'index.html';
+    // Same guard and CORS reasoning as the per-run report above.
+    const resolved = path.resolve(dir, relativePath);
+    const root = path.resolve(dir);
+    if (resolved !== root && !resolved.startsWith(root + path.sep)) {
+      throw new ForbiddenError('Path escapes the report directory.');
+    }
+    return reply.header('access-control-allow-origin', 'null').sendFile(relativePath, dir);
   });
 
   /**

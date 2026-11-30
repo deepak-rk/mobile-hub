@@ -53,6 +53,9 @@ const envSchema = z.object({
   AGENT_PRESTAGE_BUILDS: z.enum(['true', 'false']).default('true').transform((v) => v === 'true'),
   // Cinema: a screenshot of the device every N seconds while a run executes
   // (0 turns it off), at most EXECUTION_RECORD_FRAMES_MAX per run.
+  // The Allure command line, for the merged report of a run and its reruns.
+  // Unset: the merged raw results are still downloadable, no HTML is built.
+  ALLURE_CLI: z.string().optional(),
   EXECUTION_RECORD_FRAMES_SECONDS: z.coerce.number().int().min(0).default(5),
   EXECUTION_RECORD_FRAMES_MAX: z.coerce.number().int().min(1).default(120),
   STREAM_START_STAGGER_MS: z.coerce.number().int().min(0).default(750),

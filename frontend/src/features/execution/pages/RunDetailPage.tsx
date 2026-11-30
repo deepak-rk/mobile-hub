@@ -4,6 +4,7 @@ import { Button, Card, CardBody, DescriptionList, Field, Mono, Page, PageHeader,
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { icons, iconSize } from '@/lib/icons';
 import { formatDurationBetween, formatRelative } from 'ts-format-utils';
+import { useBuildCombinedReport } from '../api/execution.api';
 import {
   isInFlight,
   useCancelRun,
@@ -171,8 +172,9 @@ export function TestSummaryPanel({
  * Where the whole rerun chain stands: each test's newest result across the
  * run and its reruns. Only shown when there is more than one run to combine.
  */
-export function CombinedPanel({ combined }: { combined: CombinedResults }) {
+export function CombinedPanel({ combined, runId, canBuild }: { combined: CombinedResults; runId: string; canBuild: boolean }) {
   const stillFailing = combined.testCases.filter((t) => t.status === 'failed' || t.status === 'broken');
+  const build = useBuildCombinedReport(runId);
   return (
     <Card>
       <CardBody>
@@ -199,6 +201,30 @@ export function CombinedPanel({ combined }: { combined: CombinedResults }) {
         ) : (
           <p className={styles.failureMessage}>Every test passed in its latest run.</p>
         )}
+        <div className={styles.combinedActions}>
+          <a href={artifactUrl(runId, 'combined/allure-results.zip')} download>
+            <Button size="sm" variant="ghost">
+              merged results .zip
+            </Button>
+          </a>
+          {combined.mergedReport ? (
+            <a href={artifactUrl(runId, 'combined/report/index.html')} target="_blank" rel="noreferrer">
+              <Button size="sm" variant="secondary">
+                merged report
+              </Button>
+            </a>
+          ) : null}
+          {combined.canBuildReport && canBuild ? (
+            <Button size="sm" variant="ghost" onClick={() => build.mutate()} disabled={build.isPending}>
+              {build.isPending ? 'building…' : combined.mergedReport ? 'rebuild report' : 'build merged report'}
+            </Button>
+          ) : null}
+        </div>
+        {build.isError ? (
+          <p className={styles.failureMessage} role="alert">
+            Could not build the merged report.
+          </p>
+        ) : null}
       </CardBody>
     </Card>
   );
@@ -271,6 +297,14 @@ export function RunDetailPage() {
                 <Button size="sm" variant="secondary">
                   <icons.analytics size={iconSize.control} aria-hidden="true" />
                   Open report
+                </Button>
+              </a>
+            ) : null}
+            {hasStoredLog && runId && run && !isInFlight(run.status) ? (
+              <a href={artifactUrl(runId, 'artifacts.zip')} download>
+                <Button size="sm" variant="ghost">
+                  <icons.downloading size={iconSize.control} aria-hidden="true" />
+                  Artifacts .zip
                 </Button>
               </a>
             ) : null}
@@ -401,7 +435,9 @@ export function RunDetailPage() {
 
               <CinemaPanel runId={run._id} live={isInFlight(run.status)} frameUrl={(name) => artifactUrl(run._id, `frames/${name}`)} />
               {run.testSummary ? <TestSummaryPanel runId={run._id} summary={run.testSummary} /> : null}
-              {combined && combined.runIds.length > 1 ? <CombinedPanel combined={combined} /> : null}
+              {combined && combined.runIds.length > 1 ? (
+                <CombinedPanel combined={combined} runId={run._id} canBuild={can('operator', 'admin')} />
+              ) : null}
 
               <Card>
               <CardBody>

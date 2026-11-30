@@ -342,3 +342,9 @@ It also hid behind other noise: the same job failed on two genuine timing bugs o
 
 **Rule:** a child process's result is delivered at `close` (after its streams end), never at `exit`; a bounded wait covers a grandchild holding the pipes. When CI fails and its logs are not readable, read the check-run annotations: Vitest writes each failure there.
 
+## 2026-11-30 — `npm install` in a folder with no package.json installs into a parent's
+
+Installing a tool into a scratch folder to test with it, npm walked up, found the user's home `package.json`, and added the tool there. Undone with `npm uninstall` in that folder.
+
+**Rule:** before `npm install` anywhere outside a package, write a `package.json` (`{"private":true}`) in that folder first.
+
