@@ -121,6 +121,9 @@ The reviews were *right* about everything I could verify that wasn't stale — i
 | Seeded package for same-version reinstalls | **DONE 2026-11-30** | ✅ `knownPackagesByBuild`, `agent/installer.ts` `seededPackage` |
 | Stage strip on live runs | **DONE 2026-11-30** | ✅ `components/StageStrip.tsx` |
 | Skip cache restore under npm ci | **DONE 2026-11-30** | ✅ `deletesNodeModules` in `execution.service.ts` |
+| Install progress never moves backwards | **DONE 2026-11-30** | ✅ `acceptsProgress` in `install-runs.service.ts` |
+| Device state: appearance, text size, location (Android) | **DONE 2026-11-30** | ✅ `common/device-actions.ts`, `agent/device-actions.ts`, `RemoteControls.tsx` |
+| macOS free memory via vm_stat | **DONE 2026-11-30** | ✅ `parseVmStatAvailable` in `agent/diagnostics.ts` |
 | Per-device independent status/errors | **DONE** | ✅ embedded `targets[]` |
 | Install takes no device lock | **DROP** (deliberate) | ✅ Recorded decision. Compensated by `activeInstall` on the device card. |
 | Install-in-progress visible on the device | **DONE** — abandoned-target gap fixed 2026-09-23 | ✅ `activeInstall` derived per request + badge. But a target the agent started and then died on was never cleaned up by anyone: the agent re-reads only `queued`, so one left at `transferring` was never retried *and* never failed, leaving the device showing "Installing" indefinitely while the stale-host sweep simultaneously marked it offline. Now failed by `markStaleHostsOffline` (which already released that host's locks) rather than at hub startup — these targets are agent-owned, so a hub restart leaves them legitimately running and failing them would invite a duplicate install. `queued` deliberately excluded: the returning agent resumes those normally. 4 new tests. See `docs/LESSONS.md` 2026-09-23. |

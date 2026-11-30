@@ -55,6 +55,12 @@ export const deviceActionSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('clear_app'), packageName: z.string().regex(PACKAGE_NAME, 'not an Android package name') }),
   // Read-only: the apps a user installed (not system apps), with version codes, as JSON in the job output.
   z.object({ kind: z.literal('list_packages') }),
+  // Device state a suite may depend on. Each is read back from the phone.
+  z.object({ kind: z.literal('appearance'), mode: z.enum(['dark', 'light']) }),
+  // Android's text-size setting: 1 is default; the system UI offers 0.85 to 2.
+  z.object({ kind: z.literal('font_scale'), scale: z.number().min(0.85).max(2) }),
+  // A GPS fix. Emulators only: adb cannot move a real phone's location.
+  z.object({ kind: z.literal('location'), latitude: z.number().min(-90).max(90), longitude: z.number().min(-180).max(180) }),
 ]);
 
 /**
@@ -88,6 +94,12 @@ export function describeAction(action: DeviceAction): string {
       return `clear app data of ${action.packageName}`;
     case 'list_packages':
       return 'list installed apps';
+    case 'appearance':
+      return `switch to ${action.mode} mode`;
+    case 'font_scale':
+      return `set text size to ${action.scale}x`;
+    case 'location':
+      return `set location to ${action.latitude}, ${action.longitude}`;
   }
 }
 

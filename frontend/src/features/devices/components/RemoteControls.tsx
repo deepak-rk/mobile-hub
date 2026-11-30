@@ -16,6 +16,12 @@ export function RemoteControls({ device, send }: { device: Device; send: ReturnT
   const [confirmReboot, setConfirmReboot] = useState(false);
   const [clearPackage, setClearPackage] = useState('');
   const [confirmClear, setConfirmClear] = useState(false);
+  const [lat, setLat] = useState('');
+  const [lon, setLon] = useState('');
+  const latitude = Number(lat);
+  const longitude = Number(lon);
+  const validLocation =
+    lat.trim() !== '' && lon.trim() !== '' && Math.abs(latitude) <= 90 && Math.abs(longitude) <= 180;
   const shotJob = send.data && send.data.status === 'succeeded' && send.data.action.kind === 'screenshot' ? send.data._id : null;
   const shot = useJobScreenshot(shotJob);
   const validPackage = /^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+$/.test(clearPackage);
@@ -64,6 +70,53 @@ export function RemoteControls({ device, send }: { device: Device; send: ReturnT
           Reconnect adb
         </Button>
       </div>
+      <div className={styles.row} role="group" aria-label="Device state">
+        <Button size="sm" variant="secondary" onClick={() => run({ kind: 'appearance', mode: 'dark' })}>
+          Dark
+        </Button>
+        <Button size="sm" variant="secondary" onClick={() => run({ kind: 'appearance', mode: 'light' })}>
+          Light
+        </Button>
+        {[1, 1.3, 2].map((scale) => (
+          <Button key={scale} size="sm" variant="secondary" onClick={() => run({ kind: 'font_scale', scale })}>
+            Text {scale}x
+          </Button>
+        ))}
+      </div>
+      {device.udid.startsWith('emulator-') ? (
+        <form
+          className={styles.row}
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (validLocation) run({ kind: 'location', latitude, longitude });
+          }}
+        >
+          <label className={styles.label} htmlFor={`lat-${device.udid}`}>
+            Location
+          </label>
+          <input
+            id={`lat-${device.udid}`}
+            className={styles.input}
+            value={lat}
+            placeholder="Latitude"
+            inputMode="decimal"
+            aria-label="Latitude"
+            onChange={(e) => setLat(e.target.value)}
+          />
+          <input
+            id={`lon-${device.udid}`}
+            className={styles.input}
+            value={lon}
+            placeholder="Longitude"
+            inputMode="decimal"
+            aria-label="Longitude"
+            onChange={(e) => setLon(e.target.value)}
+          />
+          <Button size="sm" type="submit" variant="secondary" disabled={!validLocation}>
+            Set
+          </Button>
+        </form>
+      ) : null}
       <form
         className={styles.row}
         onSubmit={(e) => {

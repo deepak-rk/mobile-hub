@@ -140,6 +140,27 @@ describe('RemoteControls device tools', () => {
     expect(send.mutate).toHaveBeenCalledWith({ kind: 'clear_app', packageName: 'com.example.app' });
   });
 
+  it('sets appearance, text size and an emulator location', async () => {
+    const send = fakeSend();
+    wrap(<RemoteControls device={device} send={send} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Dark' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Text 1.3x' }));
+    expect(send.mutate).toHaveBeenNthCalledWith(1, { kind: 'appearance', mode: 'dark' });
+    expect(send.mutate).toHaveBeenNthCalledWith(2, { kind: 'font_scale', scale: 1.3 });
+    await userEvent.type(screen.getByLabelText('Latitude'), '95');
+    await userEvent.type(screen.getByLabelText('Longitude'), '2.35');
+    expect(screen.getByRole('button', { name: 'Set' })).toBeDisabled();
+    await userEvent.clear(screen.getByLabelText('Latitude'));
+    await userEvent.type(screen.getByLabelText('Latitude'), '48.85');
+    await userEvent.click(screen.getByRole('button', { name: 'Set' }));
+    expect(send.mutate).toHaveBeenNthCalledWith(3, { kind: 'location', latitude: 48.85, longitude: 2.35 });
+  });
+
+  it('offers a location only on an emulator', () => {
+    wrap(<RemoteControls device={{ ...device, udid: 'R58M123ABC' } as Device} send={fakeSend()} />);
+    expect(screen.queryByLabelText('Latitude')).toBeNull();
+  });
+
   it('shows the screenshot a finished screenshot job produced', async () => {
     const send = fakeSend({
       data: { _id: 'job-1', status: 'succeeded', action: { kind: 'screenshot' }, output: 'screenshot 1080x2220', error: null, late: false },

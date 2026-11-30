@@ -85,6 +85,12 @@ export function labelOf(action: DeviceAction | undefined): string {
       return `Clear ${action.packageName}`;
     case 'list_packages':
       return 'Installed apps';
+    case 'appearance':
+      return action.mode === 'dark' ? 'Dark mode' : 'Light mode';
+    case 'font_scale':
+      return `Text size ${action.scale}x`;
+    case 'location':
+      return 'Location';
   }
 }
 

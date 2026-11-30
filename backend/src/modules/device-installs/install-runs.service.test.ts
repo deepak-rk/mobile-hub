@@ -13,6 +13,7 @@ import {
   getPendingInstallsForMachine,
   getActiveInstallCountForMachine,
   reportTargetProgress,
+  acceptsProgress,
   getInstalledDevicesForBuild,
 } from './install-runs.service';
 
@@ -225,19 +226,73 @@ describe('getActiveInstallCountForMachine', () => {
 });
 
 describe('reportTargetProgress', () => {
+  let written: { mockResolvedValue: (v: never) => unknown };
   beforeEach(() => {
     vi.spyOn(Device, 'updateOne').mockResolvedValue({} as never);
+    written = vi.spyOn(InstallRun, 'updateOne').mockResolvedValue({ matchedCount: 1 } as never);
   });
 
-  function fakeRun() {
-    const doc = {
+  function fakeRun(status = 'queued', progress = 0, error: string | null = null) {
+    return {
+      _id: 'run-1',
       id: 'run-1',
       buildId: { toString: () => 'build-1' },
-      targets: [{ deviceUdid: 'd1', machineId: 'host-1', status: 'queued', progress: 0, error: null, startedAt: null, endedAt: null }],
+      targets: [{ deviceUdid: 'd1', machineId: 'host-1', status, progress, error, startedAt: null, endedAt: null }],
     };
-    (doc as unknown as { save: () => Promise<void> }).save = vi.fn().mockResolvedValue(undefined);
-    return doc;
   }
+
+  it('ignores a progress report that arrives after the install ended', async () => {
+    const doc = fakeRun('done', 100);
+    vi.spyOn(InstallRun, 'findById').mockResolvedValue(doc as never);
+
+    await reportTargetProgress('run-1', 'd1', { status: 'transferring', progress: 97 });
+
+    expect(doc.targets[0].status).toBe('done');
+    expect(written).not.toHaveBeenCalled();
+  });
+
+  it('ignores a report from an earlier phase, and never lowers progress within one', async () => {
+    const doc = fakeRun('installing', 100);
+    vi.spyOn(InstallRun, 'findById').mockResolvedValue(doc as never);
+    await reportTargetProgress('run-1', 'd1', { status: 'transferring', progress: 80 });
+    expect(doc.targets[0].status).toBe('installing');
+
+    const moving = fakeRun('transferring', 60);
+    vi.spyOn(InstallRun, 'findById').mockResolvedValue(moving as never);
+    await reportTargetProgress('run-1', 'd1', { status: 'transferring', progress: 40 });
+    expect(moving.targets[0].progress).toBe(60);
+  });
+
+  it('writes only while the stored status still allows it', async () => {
+    vi.spyOn(InstallRun, 'findById').mockResolvedValue(fakeRun('downloading', 10) as never);
+
+    await reportTargetProgress('run-1', 'd1', { status: 'transferring', progress: 5 });
+
+    expect(written).toHaveBeenCalledWith(
+      { _id: 'run-1', 'targets.0.status': { $in: ['queued', 'downloading', 'transferring'] } },
+      expect.anything(),
+    );
+  });
+
+  it('leaves the target alone when a concurrent report won the write', async () => {
+    written.mockResolvedValue({ matchedCount: 0 } as never);
+    const doc = fakeRun('installing', 100);
+    vi.spyOn(InstallRun, 'findById').mockResolvedValue(doc as never);
+
+    await reportTargetProgress('run-1', 'd1', { status: 'done', progress: 100 });
+
+    expect(doc.targets[0].status).toBe('installing');
+  });
+
+  it('lets a late done replace the error the hub wrote when the host went quiet', async () => {
+    const doc = fakeRun('error', 50, 'Host agent stopped responding mid-install');
+    vi.spyOn(InstallRun, 'findById').mockResolvedValue(doc as never);
+
+    await reportTargetProgress('run-1', 'd1', { status: 'done', progress: 100 });
+
+    expect(doc.targets[0].status).toBe('done');
+    expect(doc.targets[0].error).toBeNull();
+  });
 
   it('mutates the matching target and stamps startedAt on the first non-queued report', async () => {
     const doc = fakeRun();
@@ -273,6 +328,18 @@ describe('reportTargetProgress', () => {
     vi.spyOn(InstallRun, 'findById').mockResolvedValue(fakeRun() as never);
 
     expect(await reportTargetProgress('run-1', 'not-a-target', { status: 'done' })).toBeNull();
+  });
+});
+
+describe('acceptsProgress', () => {
+  it('moves forward only, and an ended target only from error to done', () => {
+    expect(acceptsProgress('downloading', 'installing')).toBe(true);
+    expect(acceptsProgress('installing', 'installing')).toBe(true);
+    expect(acceptsProgress('installing', 'transferring')).toBe(false);
+    expect(acceptsProgress('done', 'error')).toBe(false);
+    expect(acceptsProgress('done', 'done')).toBe(false);
+    expect(acceptsProgress('error', 'installing')).toBe(false);
+    expect(acceptsProgress('error', 'done')).toBe(true);
   });
 });
 

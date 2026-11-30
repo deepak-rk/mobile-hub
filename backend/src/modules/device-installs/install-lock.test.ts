@@ -64,6 +64,15 @@ describe.runIf(Boolean(uri))('installs take the device lock (MongoDB)', () => {
     expect((await Device.findOne({ udid: 'd1' }).lean())?.status).toBe('idle');
   });
 
+  it('keeps a finished install finished when a late progress report arrives', async () => {
+    const run = await trigger(['d1']);
+    await reportTargetProgress(String(run._id), 'd1', { status: 'done', progress: 100 }, 'host-1');
+    await reportTargetProgress(String(run._id), 'd1', { status: 'transferring', progress: 97 }, 'host-1');
+    const stored = await InstallRun.findById(run._id).lean();
+    expect(stored?.targets[0]).toMatchObject({ status: 'done', progress: 100 });
+    expect(await lockOf('d1')).toBeNull();
+  });
+
   it('refuses a device in use by a test run', async () => {
     await hold('d1', 'alice', 'execution:run-9');
     await expect(trigger(['d1'])).rejects.toMatchObject({ statusCode: 409, code: 'DEVICE_BUSY' });

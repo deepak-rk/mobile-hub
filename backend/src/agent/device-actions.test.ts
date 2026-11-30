@@ -190,3 +190,56 @@ describe('list_packages', () => {
   });
 });
 
+
+describe('device state', () => {
+  /** A phone that remembers night mode and font scale, answering the way a real emulator does. */
+  function phone(opts: { ignoreWrites?: boolean } = {}) {
+    let night = 'no';
+    let scale = 'null';
+    const calls: string[] = [];
+    const runFn = (_c: string, args: string[]) => {
+      const line = args.slice(2).join(' ');
+      calls.push(line);
+      if (line === 'shell cmd uimode night') return Promise.resolve({ stdout: `Night mode: ${night}\n`, stderr: '' });
+      if (line.startsWith('shell cmd uimode night ') && !opts.ignoreWrites) night = line.split(' ').pop() ?? night;
+      if (line === 'shell settings get system font_scale') return Promise.resolve({ stdout: `${scale}\n`, stderr: '' });
+      if (line.startsWith('shell settings put system font_scale ') && !opts.ignoreWrites) scale = line.split(' ').pop() ?? scale;
+      if (line.startsWith('emu geo fix')) return Promise.resolve({ stdout: 'OK\n', stderr: '' });
+      return Promise.resolve({ stdout: '', stderr: '' });
+    };
+    return { runFn, calls };
+  }
+
+  it('switches to dark mode and confirms it from the phone', async () => {
+    const { runFn } = phone();
+    expect(await runDeviceAction('emulator-5554', { kind: 'appearance', mode: 'dark' }, { runFn })).toEqual({ status: 'succeeded', output: 'dark mode' });
+  });
+
+  it('fails when the phone did not take the setting', async () => {
+    const { runFn } = phone({ ignoreWrites: true });
+    const dark = await runDeviceAction('emulator-5554', { kind: 'appearance', mode: 'dark' }, { runFn });
+    expect(dark).toMatchObject({ status: 'failed', error: 'The phone stayed in light mode.' });
+    const text = await runDeviceAction('emulator-5554', { kind: 'font_scale', scale: 1.3 }, { runFn });
+    expect(text).toMatchObject({ status: 'failed', error: 'The phone reports text size unknown.' });
+  });
+
+  it('sets the text size and reads it back', async () => {
+    const { runFn } = phone();
+    expect(await runDeviceAction('emulator-5554', { kind: 'font_scale', scale: 1.3 }, { runFn })).toEqual({ status: 'succeeded', output: 'text size 1.3x' });
+  });
+
+  it('sends an emulator a GPS fix, longitude first, and refuses a real phone', async () => {
+    const { runFn, calls } = phone();
+    const ok = await runDeviceAction('emulator-5554', { kind: 'location', latitude: 48.85, longitude: 2.35 }, { runFn });
+    expect(ok.status).toBe('succeeded');
+    expect(calls).toContain('emu geo fix 2.35 48.85');
+    const real = await runDeviceAction('R58M123ABC', { kind: 'location', latitude: 48.85, longitude: 2.35 }, { runFn });
+    expect(real.status).toBe('failed');
+  });
+
+  it('accepts only sane values', () => {
+    expect(deviceActionSchema.safeParse({ kind: 'font_scale', scale: 5 }).success).toBe(false);
+    expect(deviceActionSchema.safeParse({ kind: 'location', latitude: 91, longitude: 0 }).success).toBe(false);
+    expect(deviceActionSchema.safeParse({ kind: 'appearance', mode: 'sepia' }).success).toBe(false);
+  });
+});

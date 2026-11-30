@@ -543,6 +543,36 @@ export interface ReportTargetProgressInput {
   packageName?: string;
 }
 
+/** Pipeline order of a target; `done` and `error` both end it. */
+const TARGET_ORDER: Record<InstallTargetStatus, number> = {
+  queued: 0,
+  downloading: 1,
+  transferring: 2,
+  installing: 3,
+  'granting-permissions': 4,
+  done: 5,
+  error: 5,
+};
+
+/**
+ * Statuses a target may be in for a report of `next` to apply. One exception
+ * to "ended is final": a late `done` replaces an `error`, because the hub
+ * writes that error itself when a host stops answering mid-install, and the
+ * agent's own result, arriving later, is the truth (Lessons 42, 44). An
+ * agent never reports `done` after its own error.
+ */
+function statusesBefore(next: InstallTargetStatus): InstallTargetStatus[] {
+  const open = (Object.keys(TARGET_ORDER) as InstallTargetStatus[]).filter(
+    (s) => s !== 'done' && s !== 'error' && TARGET_ORDER[s] <= TARGET_ORDER[next],
+  );
+  return next === 'done' ? [...open, 'error'] : open;
+}
+
+/** Whether a report of `next` may apply to a target now in `current`. Exported for testing. */
+export function acceptsProgress(current: InstallTargetStatus, next: InstallTargetStatus): boolean {
+  return statusesBefore(next).includes(current);
+}
+
 export async function reportTargetProgress(
   installRunId: string,
   deviceUdid: string,
@@ -554,15 +584,36 @@ export async function reportTargetProgress(
 
   const target = findReportedTarget(run.targets, deviceUdid, machineId);
   if (!target) return null;
+  const index = run.targets.indexOf(target);
 
-  if (target.status === 'queued' && update.status !== 'queued') target.startedAt = new Date();
-  if (update.status === 'done' || update.status === 'error') target.endedAt = new Date();
-  target.status = update.status;
-  if (update.progress !== undefined) target.progress = update.progress;
-  if (update.error !== undefined) target.error = update.error;
-  if (update.packageName !== undefined) target.packageName = update.packageName;
+  // The agent sends transfer progress fire-and-forget, so a slow progress
+  // report can arrive after the next phase's, or after `done`. Applying it
+  // would move a finished install back to "transferring" and leave its
+  // progress bar up for good. A report never moves a target backwards, and
+  // nothing changes a target once it has ended.
+  if (!acceptsProgress(target.status, update.status)) return run;
 
-  await run.save();
+  const set: Record<string, unknown> = { [`targets.${index}.status`]: update.status };
+  if (target.status === 'queued' && update.status !== 'queued') set[`targets.${index}.startedAt`] = new Date();
+  if (update.status === 'done' || update.status === 'error') set[`targets.${index}.endedAt`] = new Date();
+  // Within one phase, progress only rises (the same reordering applies).
+  if (update.progress !== undefined && !(update.status === target.status && update.progress < target.progress)) {
+    set[`targets.${index}.progress`] = update.progress;
+  }
+  if (update.error !== undefined) set[`targets.${index}.error`] = update.error;
+  else if (target.status === 'error') set[`targets.${index}.error`] = null;
+  if (update.packageName !== undefined) set[`targets.${index}.packageName`] = update.packageName;
+
+  // Conditional on the status this was decided against still allowing it:
+  // two reports read at once must not let the later-written one win blindly.
+  const written = await InstallRun.updateOne(
+    { _id: run._id, [`targets.${index}.status`]: { $in: statusesBefore(update.status) } },
+    { $set: set },
+  );
+  if (written.matchedCount === 0) return run;
+  for (const [key, value] of Object.entries(set)) {
+    (target as unknown as Record<string, unknown>)[key.slice(`targets.${index}.`.length)] = value;
+  }
   const lockId = installLockId(String(run._id));
   if (target.status === 'done' || target.status === 'error') {
     await releaseInstallLock(lockId, target.machineId, target.deviceUdid);

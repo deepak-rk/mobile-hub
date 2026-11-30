@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import type * as os from 'os';
-import { collectDiagnostics, createCpuSampler } from './diagnostics';
+import { collectDiagnostics, createCpuSampler, parseVmStatAvailable } from './diagnostics';
 
 const cpu = (idle: number, busy: number): os.CpuInfo => ({
   model: 'x',
@@ -46,5 +46,28 @@ describe('collectDiagnostics', () => {
     expect(d.memTotalBytes).toBeGreaterThan(0);
     expect(d.memFreeBytes).toBeGreaterThan(0);
     expect(d.cpuCount).toBeGreaterThan(0);
+  });
+});
+
+describe('parseVmStatAvailable', () => {
+  // The shape macOS prints: a header with the page size, then dotted counts.
+  const sample = [
+    'Mach Virtual Memory Statistics: (page size of 16384 bytes)',
+    'Pages free:                                4000.',
+    'Pages active:                             90000.',
+    'Pages inactive:                           50000.',
+    'Pages speculative:                         1000.',
+    'Pages throttled:                              0.',
+    'Pages wired down:                         30000.',
+    'Pages purgeable:                           2000.',
+  ].join('\n');
+
+  it('counts free, inactive, speculative and purgeable pages as available', () => {
+    expect(parseVmStatAvailable(sample)).toBe((4000 + 50000 + 1000 + 2000) * 16384);
+  });
+
+  it('returns null for output it cannot read', () => {
+    expect(parseVmStatAvailable('')).toBeNull();
+    expect(parseVmStatAvailable('Mach Virtual Memory Statistics: (page size of 4096 bytes)')).toBeNull();
   });
 });

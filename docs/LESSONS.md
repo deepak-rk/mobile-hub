@@ -380,3 +380,15 @@ The default install is `npm ci`, and `npm ci` deletes node_modules before it ins
 
 Also, again: I edited a backend file while a run was executing, and the tsx restart failed it (`hub_restarted`, device released correctly). Wait for runs to end before editing backend code.
 
+## 2026-11-30 — I restarted an agent whose credential lived only in its shell
+
+To load new agent code I killed the running agent and started it again with `npm run agent`. The new one had no `AGENT_CREDENTIAL_TOKEN` (it was set in the shell that started the old one, not in `.env`), so every heartbeat got 401, and it also saved a hostname machine id because `MACHINE_ID` was missing too. The owner's agent stayed down until they restart it.
+
+**Rule:** do not stop a process this session did not start. When new code needs a restart of someone else's process, say so and let them do it; verify the change some other way meanwhile (here: the same adb commands run by hand). Also: a log filter that drops whole lines containing "token" hid the 401s; mask values instead of dropping lines.
+
+## 2026-11-30 — Formatting a whole file reformats lines I did not touch
+
+`prettier --write` on two files I had edited reformatted dozens of unrelated lines, because the committed files were never prettier-clean. I reverted them and reapplied only my edits.
+
+**Rule:** check `git diff --stat` after any formatter run; format only new files, or only when the file was clean before.
+

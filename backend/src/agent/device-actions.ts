@@ -39,6 +39,12 @@ const runBinary = (command: string, args: string[], options: { timeout: number }
     );
   });
 
+/** Whether `cmd uimode night` says night mode is on: "Night mode: yes". Null when unreadable. Exported for testing. */
+export function parseNightMode(out: string): boolean | null {
+  const m = /Night mode:\s*(yes|no)/i.exec(out);
+  return m ? m[1].toLowerCase() === 'yes' : null;
+}
+
 /** Width and height from a PNG's IHDR chunk. */
 export function pngSize(png: Buffer): { width: number; height: number } | null {
   if (png.length < 24 || !png.subarray(0, 8).equals(PNG_SIGNATURE)) return null;
@@ -155,6 +161,31 @@ export async function runDeviceAction(udid: string, action: DeviceAction, deps: 
         const out = await shell('pm', 'list', 'packages', '-3', '--show-versioncode');
         const packages = [...parsePackageList(out)].map(([packageName, versionCode]) => ({ packageName, versionCode }));
         return { status: 'succeeded', output: JSON.stringify(packages) };
+      }
+      case 'appearance': {
+        await shell('cmd', 'uimode', 'night', action.mode === 'dark' ? 'yes' : 'no');
+        const night = parseNightMode(await shell('cmd', 'uimode', 'night'));
+        if (night === (action.mode === 'dark')) return { status: 'succeeded', output: `${action.mode} mode` };
+        return {
+          status: 'failed',
+          error: night === null ? 'Set, but the phone did not say which mode it is in.' : `The phone stayed in ${night ? 'dark' : 'light'} mode.`,
+        };
+      }
+      case 'font_scale': {
+        await shell('settings', 'put', 'system', 'font_scale', String(action.scale));
+        const seen = Number((await shell('settings', 'get', 'system', 'font_scale')).trim());
+        if (Math.abs(seen - action.scale) < 0.001) return { status: 'succeeded', output: `text size ${seen}x` };
+        return { status: 'failed', error: `The phone reports text size ${Number.isFinite(seen) ? `${seen}x` : 'unknown'}.` };
+      }
+      case 'location': {
+        // `adb emu` talks to the emulator console; a real phone has none.
+        if (!udid.startsWith('emulator-')) {
+          return { status: 'failed', error: 'Only an emulator takes a location from adb; a real phone needs a mock-location app.' };
+        }
+        // The console takes longitude first.
+        const out = (await runFn(adb, ['-s', udid, 'emu', 'geo', 'fix', String(action.longitude), String(action.latitude)], { timeout: SHELL_TIMEOUT_MS })).stdout;
+        if (/KO/.test(out)) return { status: 'failed', error: `The emulator refused the fix: ${out.trim().slice(0, 200)}` };
+        return { status: 'succeeded', output: `GPS fix sent: ${action.latitude}, ${action.longitude}` };
       }
       case 'clear_app': {
         // Newer Android exits non-zero on failure, older exits 0; either way the answer is on stdout.
