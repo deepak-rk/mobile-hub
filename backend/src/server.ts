@@ -18,6 +18,7 @@ import {
   cleanupSharedReposAtBoot,
   sweepFinishedWorkspaces,
   dispatchQueuedRuns,
+  releaseLocksOfEndedRuns,
   QUEUE_DISPATCH_INTERVAL_MS,
 } from './modules/execution/execution.service';
 import {
@@ -255,8 +256,10 @@ async function start(): Promise<void> {
   // so it never went offline and that sweep never touched it.
   const deviceLockSweepInterval = runNowAndEvery(() => {
     releaseExpiredLocks(app.config.devices.lockTtlMinutes)
-      .then((released) => {
+      .then(async (released) => {
         if (released > 0) app.log.info(`Released ${released} expired device lock(s)`);
+        const orphaned = await releaseLocksOfEndedRuns();
+        if (orphaned > 0) app.log.info(`Released ${orphaned} device lock(s) held for runs that had already ended`);
       })
       .catch((err: unknown) => {
         app.log.error(err, 'Device lock expiry sweep failed');

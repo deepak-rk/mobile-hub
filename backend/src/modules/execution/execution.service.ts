@@ -15,6 +15,7 @@ import {
 import { env } from '../../config/env';
 import { EffectiveConfig, PLATFORM_DEFAULTS, ProjectConfig } from '../../config/org-config.schema';
 import { acquireLock, getDevice, releaseLock } from '../devices/devices.service';
+import { Device } from '../devices/device.model';
 import { getBuild } from '../builds/builds.service';
 import { assertDriverInstalled, ensureAppiumServer, closeActiveSessions } from './appium.service';
 import { buildRunEnvironment, createRedactor } from './run-environment';
@@ -401,6 +402,30 @@ async function failRun(run: IExecutionRun, kind: FailureKind, errorClass: ErrorC
 
 /** A run in one of these has a recorded outcome that nothing may overwrite. */
 const TERMINAL_STATUSES: RunStatus[] = ['passed', 'failed', 'cancelled'];
+
+/**
+ * Releases device locks held for a run that has already ended (or no longer
+ * exists): the run's own release never happened, because the hub stopped
+ * between the run ending and that step. Without this the device waits out
+ * the full lock TTL, and every run queued for it waits too. Each release is
+ * conditional on the lock still naming that run, so a new run that just took
+ * the device is never touched. Returns the number released.
+ */
+export async function releaseLocksOfEndedRuns(): Promise<number> {
+  const locked = await Device.find({ 'lock.reason': /^execution:/ }, { lock: 1 }).lean();
+  let released = 0;
+  for (const device of locked) {
+    const reason = device.lock?.reason;
+    if (!reason) continue;
+    const runId = reason.slice('execution:'.length);
+    if (!Types.ObjectId.isValid(runId)) continue;
+    const run = await ExecutionRun.findById(runId, { status: 1 }).lean();
+    if (run && !TERMINAL_STATUSES.includes(run.status)) continue;
+    const result = await Device.updateOne({ _id: device._id, 'lock.reason': reason }, { lock: null, status: 'idle' });
+    released += result.modifiedCount;
+  }
+  return released;
+}
 
 /**
  * Writes a status transition atomically, and refuses to move a run out of a
@@ -1377,6 +1402,12 @@ async function runExecution(
     runningProcesses.delete(runId);
     cancelledRuns.delete(runId);
     ownedRuns.delete(runId);
+    // The device first, the disk after: removing a workspace with a
+    // node_modules tree takes seconds, and a hub restart in that window left
+    // the device locked to a finished run until the lock TTL ran out.
+    // isAdmin: true — a system-initiated release must succeed regardless of
+    // ownership edge cases; this is cleanup, not a user-initiated unlock.
+    await releaseLock(input.deviceUdid, input.triggeredBy, true, input.machineId);
     // The workspace holds a full git clone plus a copied node_modules, so
     // leaving it behind grew the disk without bound. Safe to remove only
     // because run.log now lives under artifactsPath, outside this tree.
@@ -1392,9 +1423,6 @@ async function runExecution(
         }\n`,
       });
     }
-    // isAdmin: true — a system-initiated release must succeed regardless of
-    // ownership edge cases; this is cleanup, not a user-initiated unlock.
-    await releaseLock(input.deviceUdid, input.triggeredBy, true, input.machineId);
     await setStage(run, 'collecting', 'done').catch(() => {});
   }
 }

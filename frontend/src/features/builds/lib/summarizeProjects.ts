@@ -1,4 +1,5 @@
 import type { Build } from '../types';
+import { byPlatform } from './changelog';
 
 export interface ProjectSummary {
   project: string;
@@ -8,6 +9,8 @@ export interface ProjectSummary {
   /** `status === 'ready'` — the backend's actual "artifact present on disk" state. */
   onDiskCount: number;
   purgedCount: number;
+  /** The project split by platform: each one's newest build and count. */
+  platforms: ReturnType<typeof byPlatform>;
 }
 
 /**
@@ -32,6 +35,7 @@ export function summarizeProjects(builds: Build[]): ProjectSummary[] {
         buildCount: group.length,
         onDiskCount: group.filter((b) => b.status === 'ready').length,
         purgedCount: group.filter((b) => b.status === 'purged').length,
+        platforms: byPlatform(group),
       };
     })
     .sort((a, b) => a.project.localeCompare(b.project));

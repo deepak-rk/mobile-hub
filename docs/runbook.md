@@ -10,6 +10,7 @@ For an operator with the lab in front of them. Each entry is a symptom someone a
 | Device card says **apps unknown** | Is the device offline? | Offline devices never report installs; it is not "nothing installed". |
 | **Appium not answering** on the card | Device card Appium line, then `curl http://<host>:<port>/status` on the host | Port held by an orphaned Appium → stop it, or clear the device's `appiumPort`. Driver missing → `appium driver install uiautomator2`. |
 | Card health line says **stale** | Agent log for `health of <udid> failed` | adb cannot reach the device → Reconnect adb (device page) or replug. |
+| A device stays **In use** after its run finished | Device card claim line names the run; is that run finished? | The hub stopped between the run ending and releasing the device → the lock sweep releases it within a minute of the hub running again (hub log: `Released 1 device lock(s) held for runs that had already ended`). |
 | **Device busy** (409 `DEVICE_BUSY`) on an install | Device card claim line | A run or another person holds it → wait, or ask them to release. Installs take the lock by design. |
 | Screenshot fails "did not return a PNG" | Is the screen off or a secure window (password, payment) showing? | Wake the screen (Power) or leave the secure screen; Android blocks capture of secure windows. |
 

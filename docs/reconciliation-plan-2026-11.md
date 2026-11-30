@@ -167,7 +167,7 @@ Items that apply here but were in neither this plan nor the code. Ordered by ris
 
 **Execution**
 6. npm install: one ETARGET retry (**done 2026-11-29**: once, only for ETARGET / "No matching version found", logged), fetch timeouts; load check that invalidates a bad cache entry; seed from the nearest complete entry on a miss.
-7. Shared (server-side) execution presets — per-browser presets exist; test impact from git diff; CSV export; artifacts zip; KPI gauges. **Artifacts zip done 2026-11-30** (`GET /:id/artifacts.zip`, streamed, no new dependency). **Shared presets done 2026-11-30** (`/api/presets`, keyed by name; browser presets uploaded once, kept locally if that fails). **CSV export done 2026-11-29** (`GET /api/execution/export.csv`, list filters, formula-safe cells; History tab link). **Analytics CSV done 2026-11-30** (`GET /api/analytics/export.csv?report=`).
+7. Shared (server-side) execution presets — per-browser presets exist; test impact from git diff; CSV export; artifacts zip; KPI gauges. **Artifacts zip done 2026-11-30** (`GET /:id/artifacts.zip`, streamed, no new dependency). **Shared presets done 2026-11-30** (`/api/presets`, keyed by name; browser presets uploaded once, kept locally if that fails). **CSV export done 2026-11-29** (`GET /api/execution/export.csv`, list filters, formula-safe cells; History tab link). **Analytics CSV done 2026-11-30** (`GET /api/analytics/export.csv?report=`). **Test impact and KPI meters done 2026-11-30** (`/projects/:id/impact`; Today meter list on the Trigger tab).
 
 **Devices / fleet**
 8. Stream concurrency cap and staggered capture starts. **Done 2026-11-29:** the per-host cap already existed (`ANDROID_STREAM_CAP`, iOS simulator cap 8); capture starts on one host are now spaced by `STREAM_START_STAGGER_MS` (default 750), in request order, and a second viewer arriving during the wait joins the same capture.
@@ -180,7 +180,7 @@ Items that apply here but were in neither this plan nor the code. Ordered by ris
 13. Reverse-proxy note: SSE must not be buffered (`X-Accel-Buffering: no`). **Done 2026-11-29** (`docs/deployment.md` § Behind a reverse proxy).
 14. Symptom → check → fix and log-line → cause runbooks. **Done 2026-11-29** (`docs/runbook.md`).
 15. Add "review by feature, by artefact, by user journey" to `docs/SELF_REVIEW.md` (Lesson 73). **Done 2026-11-29** (§2a).
-16. Frontend: lazy routes (**done 2026-11-29**: viewers, run detail and analytics are split out; analytics alone was 398 kB); runtime override for client feature flags (Lesson 59).
+16. Frontend: lazy routes (**done 2026-11-29**: viewers, run detail and analytics are split out; analytics alone was 398 kB); runtime override for client feature flags (Lesson 59). **Override done 2026-11-30** (`?features=analytics:off`, per browser, with a banner).
 
 **Found by the 2026-11-22 verification and device-level pass — all done:** suites follow the chosen branch (`f137197`), the form starts on the remote default branch (`b69330d`), branch checkouts are de-duplicated and pruned (`8e5d68d`); trigger picker and presets keyed by host (`a0e7afc`); install notes shown as "Done with warning" (`f137197`, tested `495e794`); cancel during cache restore (`ecc6324`); `stop.mjs` orphan watchers (`acd8c4a`); backend healthcheck (`361e234`); emulator stability (`16a7aed`).
 

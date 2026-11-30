@@ -23,6 +23,7 @@ import { zipStream } from '../../common/zip';
 import { combinedReportDir, combinedResultsEntries, generateCombinedReport, runArtifactEntries } from './run-archives';
 import { branchRefSchema, discoverSuites, SuiteDiscoveryError } from './suites/suites.service';
 import { discoverBranches, BranchDiscoveryError } from './branches.service';
+import { ImpactError, testImpact } from './impact';
 import { ExecutionRun } from './execution-run.model';
 import { ALLURE_RESULTS_DIRNAME } from './allure-summary';
 import { failedTestSelection, selectionArgs } from './rerun-selection';
@@ -248,6 +249,32 @@ export const executionRoutes: FastifyPluginAsync = async (app) => {
       if (err instanceof BranchDiscoveryError) {
         return { branches: [], unavailable: err.message };
       }
+      throw err;
+    }
+  });
+
+  /**
+   * Test impact: what `branch` changed since it left `base` (default: the
+   * repo's default branch) and which tests that touches. 200 with
+   * `unavailable` when git cannot answer, like branches and suites.
+   */
+  app.get('/projects/:projectId/impact', async (req) => {
+    const { projectId } = req.params as { projectId: string };
+    const query = z.object({ branch: branchRefSchema, base: branchRefSchema.optional() }).safeParse(req.query);
+    if (!query.success) throw new ValidationError(query.error.message);
+    const project = app.config.projects[projectId];
+    if (!project) {
+      throw new NotFoundError(`No project '${projectId}' is declared in config.`, 'PROJECT_NOT_CONFIGURED');
+    }
+    const repoUrl = project.automation.repoUrl;
+    if (!repoUrl) return { unavailable: 'This project has no automation.repoUrl configured.' };
+    try {
+      const base = query.data.base ?? (await discoverBranches(repoUrl)).defaultBranch;
+      if (!base) return { unavailable: 'The repo does not name a default branch; pass base.' };
+      if (base === query.data.branch) return { unavailable: `${base} is the base branch: nothing to compare it with.` };
+      return await testImpact(repoUrl, query.data.branch, base);
+    } catch (err) {
+      if (err instanceof ImpactError || err instanceof BranchDiscoveryError) return { unavailable: err.message };
       throw err;
     }
   });

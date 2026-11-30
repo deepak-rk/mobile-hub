@@ -11,6 +11,7 @@ import { Readout } from '@/components/ui/Readout';
 import { api } from '@/services/api';
 import { RunFilterBar } from '../components/RunFilterBar';
 import { RunTable } from '../components/RunTable';
+import { KpiMeters } from '../components/KpiMeters';
 import { TriggerRunForm } from '../components/TriggerRunForm';
 import { useRunFilters } from '../hooks/useRunFilters';
 import { usePipelineTab } from '../hooks/usePipelineTab';
@@ -118,9 +119,12 @@ export function RunListPage() {
       {tab === 'trigger' ? (
         <div className={styles.triggerLayout} data-tour="trigger-form">
           <TriggerRunForm />
-          <QueryBoundary isPending={isPending} error={error} onRetry={() => void refetch()} skeletonCount={1}>
-            <CurrentRunPanel latestCurrentRun={currentRuns[0] ?? null} recentHistory={historyRuns.slice(0, 5)} />
-          </QueryBoundary>
+          <div>
+            <KpiMeters />
+            <QueryBoundary isPending={isPending} error={error} onRetry={() => void refetch()} skeletonCount={1}>
+              <CurrentRunPanel latestCurrentRun={currentRuns[0] ?? null} recentHistory={historyRuns.slice(0, 5)} />
+            </QueryBoundary>
+          </div>
         </div>
       ) : tab === 'schedules' ? (
         <SchedulesPanel />

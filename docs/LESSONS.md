@@ -366,3 +366,9 @@ The cache load check first ran `node -e` with only PATH and SystemRoot, to keep 
 
 **Rule:** a deliberately minimal environment for a spawned process still needs what the runtime itself needs to start (on Windows: SystemRoot, SystemDrive, windir, TEMP/TMP, USERPROFILE). Test the spawn for real, never only with a mocked runner.
 
+## 2026-11-30 — A device stayed locked to a run that had passed
+
+A run passed, and its device stayed In use. The run released the device last, after deleting its workspace (seconds, with node_modules); my own edit restarted the hub (tsx watch) in that window, and boot recovery only looks at unfinished runs, so nothing released it until the 45-minute lock TTL.
+
+**Rule:** at the end of a job, release shared resources (device locks) before slow local cleanup, and give every lock a sweep that checks its holder still exists and is still running. Editing backend files while a live run is in flight restarts the hub: either avoid it, or treat what it shakes out as a real restart test.
+

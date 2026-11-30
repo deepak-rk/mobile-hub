@@ -29,7 +29,8 @@ export function bareRepoDir(repoUrl: string): string {
 
 const repoLocks = new Map<string, Promise<void>>();
 
-async function withRepoLock<T>(dir: string, work: () => Promise<T>): Promise<T> {
+/** Serialises git work on one shared repo (runs' checkouts, impact diffs). */
+export async function withRepoLock<T>(dir: string, work: () => Promise<T>): Promise<T> {
   const previous = repoLocks.get(dir) ?? Promise.resolve();
   let release!: () => void;
   const mine = previous.then(() => new Promise<void>((resolve) => (release = resolve)));

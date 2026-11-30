@@ -23,13 +23,19 @@ export function ProjectCatalog({
               <StatusBadge status={summary.latest.status} />
             </div>
 
-            <Meta>
-              <span>{summary.latest.platform === 'ios' ? 'iOS' : 'Android'}</span>
-              <MetaSep />
-              <span>
-                Latest <Mono>{summary.latest.version}</Mono>
-              </span>
-            </Meta>
+            {summary.platforms.map((p) => (
+              <Meta key={p.platform}>
+                <span>{p.platform === 'ios' ? 'iOS' : 'Android'}</span>
+                <MetaSep />
+                <span>
+                  Latest <Mono>{p.latest.version}</Mono>
+                </span>
+                <MetaSep />
+                <span>
+                  {p.count} build{p.count === 1 ? '' : 's'}
+                </span>
+              </Meta>
+            ))}
 
             <div className={styles.footer}>
               <span>

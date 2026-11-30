@@ -6,6 +6,7 @@ import { Readout } from '@/components/ui/Readout';
 import { BuildDetailDialog } from '../components/BuildDetailDialog';
 import { ProjectCatalog } from '../components/ProjectCatalog';
 import { ProjectVersionTable } from '../components/ProjectVersionTable';
+import { Changelog } from '../components/Changelog';
 import { summarizeProjects } from '../lib/summarizeProjects';
 import type { Build } from '../types';
 
@@ -72,7 +73,10 @@ export function BuildsPage() {
       >
         {selectedProject ? (
           projectBuilds.length > 0 ? (
-            <ProjectVersionTable builds={projectBuilds} onView={setOpenBuild} />
+            <>
+              <ProjectVersionTable builds={projectBuilds} onView={setOpenBuild} />
+              <Changelog builds={projectBuilds} onView={setOpenBuild} />
+            </>
           ) : (
             <EmptyState
               icon={icons.build}

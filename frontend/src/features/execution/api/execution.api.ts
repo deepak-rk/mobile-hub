@@ -391,3 +391,24 @@ export function useRunFrames(runId: string, live: boolean) {
   });
 }
 
+
+export interface TestImpact {
+  base: string;
+  branch: string;
+  changed: string[];
+  specs: string[];
+  support: string[];
+  fullSuiteAdvised: boolean;
+}
+
+/** What a branch changed since it left the base branch, and which tests that touches (`GET /projects/:id/impact`). */
+export function useTestImpact(projectId: string | undefined, branch: string, enabled: boolean) {
+  return useQuery({
+    queryKey: ['execution', 'impact', projectId, branch],
+    queryFn: async () =>
+      (await api.get<TestImpact | { unavailable: string }>(`/execution/projects/${projectId}/impact`, { params: { branch } })).data,
+    enabled: Boolean(projectId) && Boolean(branch) && enabled,
+    staleTime: 60_000,
+    retry: false,
+  });
+}

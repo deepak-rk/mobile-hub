@@ -1,4 +1,5 @@
 import { FormEvent, useEffect, useState } from 'react';
+import { ImpactHint } from './ImpactHint';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { Button, Card, CardBody, Dialog, EmptyState, Field } from 'react-design-kit';
 import type { ApiError } from '@/services/api';
@@ -470,6 +471,13 @@ export function TriggerRunForm() {
                 />
               )}
               {suiteHint ? <span className={styles.hint}>{suiteHint}</span> : null}
+              <ImpactHint
+                project={configuredProject ? project : undefined}
+                branch={branch}
+                defaultBranch={defaultBranch}
+                suiteIds={suites?.map((s) => s.id) ?? []}
+                onPick={setSuite}
+              />
             </div>
             <div className={styles.field}>
               <label className={styles.label} htmlFor="device">

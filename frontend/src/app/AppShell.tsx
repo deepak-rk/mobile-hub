@@ -10,6 +10,7 @@ import { Button, useTheme } from 'react-design-kit';
 import { icons, iconSize } from '@/lib/icons';
 import { useAuth } from '@/features/auth/useAuth';
 import { useFeatures, type Feature } from '@/features/config/api/features.api';
+import { FeatureOverrideBanner } from '@/features/config/components/FeatureOverrideBanner';
 import styles from './AppShell.module.css';
 
 // `feature` names the org toggle (features.* in org config) a module sits
@@ -135,6 +136,7 @@ export function AppShell() {
           </nav>
         </header>
 
+        <FeatureOverrideBanner />
         <main className={styles.main}>
           <Outlet />
         </main>

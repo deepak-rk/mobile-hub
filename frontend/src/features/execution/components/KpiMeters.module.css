@@ -1,0 +1,78 @@
+.meters {
+  margin-bottom: var(--space-4);
+}
+
+.title {
+  margin: 0 0 var(--space-2);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: normal;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text-tertiary);
+}
+
+.row {
+  display: grid;
+  grid-template-columns: minmax(9rem, auto) 1fr auto;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 4px 0;
+}
+
+/* Narrow: the bar drops under the name. */
+@media (max-width: 480px) {
+  .row {
+    grid-template-columns: 1fr auto;
+  }
+  .track {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+}
+
+.name {
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+/* The unfilled track is a lighter step of the fill's own hue. */
+.track {
+  --tone: var(--accent);
+  position: relative;
+  height: 8px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--tone) 22%, transparent);
+  overflow: hidden;
+}
+
+.fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: 4px;
+  background: var(--tone);
+}
+
+.ok {
+  --tone: var(--status-passed);
+}
+.warn {
+  --tone: var(--status-warning);
+}
+.bad {
+  --tone: var(--status-failed);
+}
+.info {
+  --tone: var(--accent);
+}
+
+.figure {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+
+.detail {
+  color: var(--text-tertiary);
+}

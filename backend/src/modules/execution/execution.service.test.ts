@@ -114,7 +114,9 @@ function waitForReleaseLock() {
     released = resolve;
   });
   vi.spyOn(devicesService, 'releaseLock').mockImplementation(async () => {
-    released();
+    // A macrotask later: the run releases the device before it removes the
+    // workspace, and callers assert on the state after both.
+    setTimeout(released, 0);
     return null;
   });
   return promise;
