@@ -16,4 +16,18 @@ function readPackageVersion(): string {
   }
 }
 
-export const PACKAGE_VERSION = readPackageVersion();
+/**
+ * An installed agent release carries release.json (written by
+ * scripts/pack-agent.mjs) with a version unique to that build; the package
+ * version alone does not change between builds.
+ */
+function readReleaseVersion(): string | null {
+  try {
+    const meta = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'release.json'), 'utf8')) as { version?: unknown };
+    return typeof meta.version === 'string' ? meta.version : null;
+  } catch {
+    return null;
+  }
+}
+
+export const PACKAGE_VERSION = readReleaseVersion() ?? readPackageVersion();

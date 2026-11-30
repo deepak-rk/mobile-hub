@@ -1,3 +1,5 @@
+import type { AgentRelease } from './release-install';
+
 import { DeviceDiscovery, DiscoveredDevice } from './device-discovery';
 import type { Toolchain } from './toolchain';
 import type { DeviceHealth } from './device-health';
@@ -14,6 +16,9 @@ import { ensureLocalAppiumServer, assertDriverInstalled, shutdownLocalAppiumServ
 import { StreamRelay } from './stream-runner';
 import { runDeviceAction } from './device-actions';
 
+/** How long before a failed self-update to the same version is tried again. */
+const UPDATE_RETRY_MS = 10 * 60_000;
+
 /** How long one long-poll for device jobs waits on the hub. */
 const DEVICE_JOB_WAIT_MS = 20_000;
 /** Pause after a failed long-poll, so a hub outage is not a tight loop. */
@@ -25,6 +30,8 @@ export interface AgentOptions {
   os: 'darwin' | 'linux' | 'win32';
   /** Caches a build ahead of an install; omitted in tests that do not care. */
   prestageBuild?: (hub: HubClient, build: PrestageBuild) => Promise<unknown>;
+  /** Installs an offered release and restarts into it; set only for an agent installed as a release. */
+  selfUpdate?: (release: AgentRelease) => Promise<void>;
   /** Reads one Android device's health snapshot; omitted in tests that do not care. */
   collectDeviceHealth?: (udid: string) => Promise<DeviceHealth>;
   /** Reads tool versions for the heartbeat; omitted in tests that do not care. */
@@ -63,6 +70,8 @@ export class DeviceAgent {
   // non-'queued' report for it, so this guards against starting it twice
   // while the first attempt is still in flight.
   private readonly inFlightInstalls = new Set<string>();
+  private updating = false;
+  private failedUpdate: { version: string; at: number } | null = null;
   // Same guard, same reason, for uninstalls — a distinct set because the two
   // key spaces (`installRunId:udid` vs `uninstallRunId:udid`) are otherwise
   // indistinguishable and a collision would silently drop a real re-poll.
@@ -176,7 +185,7 @@ export class DeviceAgent {
 
     // Heartbeat first: a host with zero devices must still show as online,
     // otherwise an empty lab looks like a dead agent.
-    const { pendingInstalls, pendingUninstalls, pendingAppiumRequests, desiredStreamCaptures, hubProtocolVersion, prestageBuilds } =
+    const { pendingInstalls, pendingUninstalls, pendingAppiumRequests, desiredStreamCaptures, hubProtocolVersion, prestageBuilds, agentUpdate } =
       await this.opts.hub.heartbeat({
         machineId: this.opts.machineId,
         hostname: this.opts.hostname,
@@ -194,6 +203,7 @@ export class DeviceAgent {
     this.startPendingUninstalls(pendingUninstalls);
     this.startPendingAppiumRequests(pendingAppiumRequests);
     this.streamRelay.reconcile(this.opts.hub, this.opts.machineId, desiredStreamCaptures);
+    this.maybeSelfUpdate(agentUpdate ?? null);
 
     this.refreshDeviceHealth(devices);
     const { upserted, markedOffline } = await this.opts.hub.syncDevices(
@@ -204,6 +214,29 @@ export class DeviceAgent {
       }),
     );
     return { devices, upserted, markedOffline };
+  }
+
+  /**
+   * Moves to the release the hub offers, once nothing is in flight on this
+   * host (the hub already holds the offer back while a run is going). Only
+   * when the agent was installed as a release (`selfUpdate` set); a dev
+   * agent run from a checkout ignores offers. One attempt at a time; a
+   * failed attempt is retried on a later heartbeat.
+   */
+  private maybeSelfUpdate(release: AgentRelease | null): void {
+    const update = this.opts.selfUpdate;
+    if (!update || !release || release.version === this.opts.agentVersion || this.updating) return;
+    // A version that just failed (or failed its trial here) is not retried every heartbeat.
+    if (this.failedUpdate?.version === release.version && Date.now() - this.failedUpdate.at < UPDATE_RETRY_MS) return;
+    if (this.inFlightInstalls.size > 0 || this.inFlightUninstalls.size > 0) return;
+    this.updating = true;
+    this.log('info', `moving to agent release ${release.version}`);
+    void update(release)
+      .catch((err: unknown) => {
+        this.failedUpdate = { version: release.version, at: Date.now() };
+        this.log('error', `self-update to ${release.version} failed: ${err instanceof Error ? err.message : String(err)}`);
+      })
+      .finally(() => (this.updating = false));
   }
 
   /**

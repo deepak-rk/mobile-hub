@@ -1,3 +1,4 @@
+import type { AgentRelease } from './release-install';
 import type { DeviceAction } from '../common/device-actions';
 import { downloadResumable, DownloadError, type ResumableDownloadOptions } from './resumable-download';
 import type { Toolchain } from './toolchain';
@@ -140,6 +141,8 @@ export class HubClient {
     desiredStreamCaptures: DesiredStreamCapture[];
     /** Absent from hubs that predate pre-staging. */
     prestageBuilds?: PrestageBuild[];
+    /** A release to move to (see modules/agent-releases); absent or null when none. */
+    agentUpdate?: AgentRelease | null;
   }> {
     // The response body used to be ignored entirely — reading pendingInstalls
     // (and, as of these fields, pendingUninstalls/pendingAppiumRequests/

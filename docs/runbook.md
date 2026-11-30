@@ -22,6 +22,14 @@ For an operator with the lab in front of them. Each entry is a symptom someone a
 | Header shows **N hosts · M stale** with M > 0 | Hosts page heartbeat strips | Missed minutes at one time on every host → hub or network outage; on one host only → that agent. |
 | Agent warns **Protocol mismatch** | Hosts page version notice | Agent and hub from different releases → update the older side. |
 | Two agents fight over one host | `~/.mobile-hub-agent/` lock file | A second agent with the same `MACHINE_ID` refuses to start; stop the duplicate. |
+| Hosts → Agent releases: a host stays **behind** the rollout | Its `<root>/launcher.log`; `<root>/bad.json` | A run was in flight (it moves once idle); the install failed (log says why, often npm or network); or the release died within 2 min of starting and was rolled back (named in `bad.json`, never retried on that host) → fix and pack a new release. |
+
+### Installing an agent, and rolling out new ones
+
+1. On the hub (or CI): `node scripts/pack-agent.mjs --out <dir>` builds a release tarball and records its SHA256 and size in `<dir>/manifest.json`. Set `AGENT_RELEASES_DIR=<dir>` on the hub.
+2. On a new host (Node 22 and npm installed; it needs the npm registry, and GitHub for the git dependencies): download `<hub>/api/agent-releases/install-agent.js`, then `AGENT_TOKEN=<an agent credential> node install-agent.js --hub <hub url> --root <dir> [--service]`. It verifies the tarball against the manifest's SHA256 and size before unpacking, installs into `<root>/releases/<version>/`, points `<root>/current.json` at it and writes `<root>/.env`. Add `MACHINE_ID` and other agent settings to that `.env`.
+3. Run `node <root>/launcher.js`, or with `--service` use the printed command to start it at login (systemd user unit, launchd agent, or a Windows logon task; written, never activated by the installer).
+4. To roll out: Hosts → Agent releases → pick a release, or **sync all** for the newest. Each idle host's agent downloads it, verifies it, installs it beside the running one and restarts into it on a 2 minute trial; if it exits in that time the launcher puts the previous release back.
 
 ## Runs
 

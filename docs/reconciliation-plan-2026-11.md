@@ -173,7 +173,7 @@ Items that apply here but were in neither this plan nor the code. Ordered by ris
 8. Stream concurrency cap and staggered capture starts. **Done 2026-11-29:** the per-host cap already existed (`ANDROID_STREAM_CAP`, iOS simulator cap 8); capture starts on one host are now spaced by `STREAM_START_STAGGER_MS` (default 750), in request order, and a second viewer arriving during the wait joins the same capture.
 9. verify-requests (list installed bundles from the agent, unknown ≠ none). **Done 2026-11-29** (`list_packages`, a read-only device job: no lock, allowed during a run; up to 64 KB of JSON; a failure reads as unknown).
 10. Agent build pre-staging; device-health page. **Pre-staging done 2026-11-29** (heartbeat reply lists, per app installed on the host in the last 14 days, its newest ready build, at most 3; the agent caches each once per run in the background; `AGENT_PRESTAGE_BUILDS`). Device health is on the card and table; a dedicated page is not built. (A multi-device view already exists.)
-11. Agent service install, self-update/deploy with rollback, SHA256 tarball installer; physical iOS install target.
+11. Agent service install, self-update/deploy with rollback, SHA256 tarball installer; physical iOS install target. **Done 2026-11-30 except iOS**: `scripts/pack-agent.mjs`, `install-agent.js` (SHA256 + size, `current.json` by atomic rename), `launcher.js` (trial + rollback + bad list), heartbeat offers the admin's rollout to idle hosts, service definitions for systemd/launchd/Windows; see the runbook.
 12. Log the source of SIGTERM. **Done 2026-11-29** (Node cannot see the sender; the shutdown log carries parent pid, uptime, and whether systemd or PM2 launched it).
 
 **Docs / process**
@@ -223,7 +223,7 @@ Three of these are features with no equivalent anywhere in this plan or in `docs
 15. **Grid / Table / Multi-view** as one three-way switch on Devices. We have a multi-device view; it is not reachable as a peer of the list.
 16. **A persistent fleet-health indicator in the header** (`12/12 agents stale`) alongside the environment badge. We have the activity module; we do not have an always-visible "is the lab healthy" signal.
 17. **Short run ids as the primary handle** (`84185`) with the full id available but not shown.
-18. **Code-version and toolchain-version tables with a "sync all" action.** This is the UI for the agent self-update / deploy gap already recorded in §9 items 11 and in the accountability page as `Agent self-update`, `Tarball installer`, `deploy-requests`. Worth noting the reference has the *screen* and not the mechanism either — both tables render "no agents have reported version info yet".
+18. **Code-version and toolchain-version tables with a "sync all" action.** **Code versions done 2026-11-30** (Hosts → Agent releases, sync all). This is the UI for the agent self-update / deploy gap already recorded in §9 items 11 and in the accountability page as `Agent self-update`, `Tarball installer`, `deploy-requests`. Worth noting the reference has the *screen* and not the mechanism either — both tables render "no agents have reported version info yet".
 
 **Done 2026-11-29:** items 3 (run-health strip), 4 (installed builds on the card; both from one `GET /api/devices/overview`), 5 (result bar + failure reason), 6 (`source` on every new run: manual / schedule / rerun) and 17 (short run ids).
 

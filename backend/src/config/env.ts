@@ -53,6 +53,9 @@ const envSchema = z.object({
   AGENT_PRESTAGE_BUILDS: z.enum(['true', 'false']).default('true').transform((v) => v === 'true'),
   // Cinema: a screenshot of the device every N seconds while a run executes
   // (0 turns it off), at most EXECUTION_RECORD_FRAMES_MAX per run.
+  // Where scripts/pack-agent.mjs puts agent release tarballs and their
+  // manifest; unset, the hub offers no agent updates.
+  AGENT_RELEASES_DIR: z.string().optional(),
   // The Allure command line, for the merged report of a run and its reruns.
   // Unset: the merged raw results are still downloadable, no HTML is built.
   ALLURE_CLI: z.string().optional(),

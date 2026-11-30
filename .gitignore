@@ -48,3 +48,6 @@ temp/
 
 # Claude Code local settings (machine-specific permissions; settings.json is shared)
 .claude/settings.local.json
+
+# Agent release tarballs (scripts/pack-agent.mjs)
+/agent-releases/

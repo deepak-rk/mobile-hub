@@ -22,6 +22,7 @@ import { HostBlockControl } from '../components/HostBlockControl';
 import { IdConflictNotice } from '../components/IdConflictNotice';
 import { ProtocolNotice } from '../components/ProtocolNotice';
 import { VersionNotice } from '../components/VersionNotice';
+import { AgentReleasesPanel } from '../components/AgentReleasesPanel';
 import { Readout } from '@/components/ui/Readout';
 import { HeartbeatStrip } from '../components/HeartbeatStrip';
 import { ToolchainChips } from '../components/ToolchainChips';
@@ -186,6 +187,10 @@ export function HostsPage() {
           <HubCard hub={hub} />
         </div>
       ) : null}
+
+      <div className={styles.hubRow}>
+        <AgentReleasesPanel isAdmin={isAdmin} />
+      </div>
 
       <QueryBoundary
         isPending={isPending}

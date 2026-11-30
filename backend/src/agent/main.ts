@@ -10,6 +10,9 @@ import { HubClient } from './hub-client';
 import { getDeviceDiscovery } from './sources/get-discovery';
 import { machineFingerprint, readOsMachineId, resolveMachineId } from './machine-identity';
 import { acquireInstanceLock, type InstanceLock } from './instance-lock';
+import { stageRelease } from './self-update';
+import { EXIT_FOR_UPDATE, processAlive } from './agent-launcher';
+import type { AgentRelease } from './release-install';
 
 dotenv.config();
 
@@ -45,6 +48,11 @@ const envSchema = z.object({
   // Legacy fallback: the hub's single shared secret. Must match the hub's
   // AGENT_TOKEN. Optional only against a dev hub that has none.
   AGENT_TOKEN: z.string().optional(),
+  // Set by the launcher for an agent installed as a release (agent-launcher.ts);
+  // only then does the agent accept updates from the hub.
+  AGENT_INSTALL_ROOT: z.string().optional(),
+  // The launcher's pid (set by it); the agent stops when the launcher is gone.
+  AGENT_LAUNCHER_PID: z.coerce.number().int().positive().optional(),
 });
 
 const parsed = envSchema.safeParse(process.env);
@@ -91,6 +99,16 @@ async function main(): Promise<void> {
     collectToolchain: () => collectToolchain(),
     collectDeviceHealth: (udid) => collectDeviceHealth(udid),
     prestageBuild: (hub, b) => ensureCachedBuild(hub, b.buildId, b.sizeBytes, () => {}, undefined, b.artifactUrl),
+    ...(env.AGENT_INSTALL_ROOT
+      ? {
+          selfUpdate: async (release: AgentRelease) => {
+            await stageRelease(env.AGENT_INSTALL_ROOT as string, env.HUB_URL, env.AGENT_CREDENTIAL_TOKEN ?? env.AGENT_TOKEN, release);
+            console.log(`release ${release.version} staged; restarting into it`);
+            await agent.stop().catch(() => {});
+            process.exit(EXIT_FOR_UPDATE);
+          },
+        }
+      : {}),
     capabilities: {
       maxDevices: env.AGENT_MAX_DEVICES,
       // adb-based discovery is Android-only; iOS needs an adapter that
@@ -119,6 +137,13 @@ async function main(): Promise<void> {
   };
   process.on('SIGTERM', () => shutdown('SIGTERM'));
   process.on('SIGINT', () => shutdown('SIGINT'));
+
+  if (env.AGENT_LAUNCHER_PID) {
+    const launcherPid = env.AGENT_LAUNCHER_PID;
+    setInterval(() => {
+      if (!processAlive(launcherPid)) shutdown('launcher gone');
+    }, 5000).unref();
+  }
 
   try {
     await agent.start();

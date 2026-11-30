@@ -17,6 +17,7 @@ import { getHeartbeatHistory } from './heartbeat-history';
 import { env } from '../../config/env';
 import { collectDiagnostics, createCpuSampler } from '../../agent/diagnostics';
 import { requireAgentToken, AGENT_TRAFFIC_LOG_LEVEL } from '../agent-auth/agent-auth';
+import { agentUpdateFor } from '../agent-releases/agent-releases';
 import { getPendingInstallsForMachine, getActiveInstallCountForMachine, getPrestageBuildsForMachine } from '../device-installs/install-runs.service';
 import { getPendingUninstallsForMachine, getActiveUninstallCountForMachine } from '../device-installs/uninstall-runs.service';
 import { getActiveRunCountForExecutor, getActiveRunCountForMachine } from '../execution/execution.service';
@@ -161,6 +162,8 @@ export const hostsRoutes: FastifyPluginAsync = async (app) => {
       // Builds worth caching on this host before anyone installs them.
       env.AGENT_PRESTAGE_BUILDS ? getPrestageBuildsForMachine(body.data.machineId) : Promise.resolve([]),
     ]);
+    // The release this host should move to, when an admin has set one and the host is idle.
+    const agentUpdate = await agentUpdateFor(body.data.machineId, body.data.agentVersion);
     return {
       ...host.toObject(),
       hubProtocolVersion: AGENT_PROTOCOL_VERSION,
@@ -169,6 +172,7 @@ export const hostsRoutes: FastifyPluginAsync = async (app) => {
       pendingAppiumRequests,
       desiredStreamCaptures,
       prestageBuilds,
+      agentUpdate,
     };
   });
 

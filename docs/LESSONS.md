@@ -348,3 +348,9 @@ Installing a tool into a scratch folder to test with it, npm walked up, found th
 
 **Rule:** before `npm install` anywhere outside a package, write a `package.json` (`{"private":true}`) in that folder first.
 
+## 2026-11-30 — A supervised child outlived its supervisor
+
+The first live test of the agent launcher ended with the launcher force-killed and its agent still running: nothing forwards a signal from a process that was terminated outright, and the orphan kept the instance lock, so a restarted launcher could never start an agent again.
+
+**Rule:** a child that a supervisor restarts must also watch the supervisor (here the agent polls the launcher's pid and stops when it is gone). Test the supervisor by killing it, not only by stopping it politely.
+

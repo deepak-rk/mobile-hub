@@ -290,3 +290,48 @@ describe('DeviceAgent.start', () => {
     await agent.stop();
   });
 });
+
+describe('DeviceAgent self-update', () => {
+  const offer = { version: '0.2.0', file: 'agent-0.2.0.tgz', sha256: 'a'.repeat(64), bytes: 10 };
+  const hubOffering = (agentUpdate: unknown) =>
+    fakeHub({
+      heartbeat: vi.fn().mockResolvedValue({ pendingInstalls: [], pendingUninstalls: [], pendingAppiumRequests: [], desiredStreamCaptures: [], agentUpdate }),
+    } as Partial<HubClient>);
+  const agentWith = (hub: ReturnType<typeof fakeHub>, selfUpdate?: (r: unknown) => Promise<void>) =>
+    new DeviceAgent({
+      machineId: 'host-1',
+      hostname: 'host-1',
+      os: 'linux',
+      agentVersion: '0.1.0',
+      capabilities: { maxDevices: 4, androidSupport: true, iosSupport: false },
+      pollIntervalMs: 10_000,
+      discovery: new SyntheticDeviceDiscovery(),
+      hub,
+      appiumHost: '127.0.0.1',
+      appiumBasePort: 4823,
+      log: () => {},
+      ...(selfUpdate ? { selfUpdate } : {}),
+    });
+
+  it('moves to an offered release only when installed as one', async () => {
+    const update = vi.fn().mockResolvedValue(undefined);
+    await agentWith(hubOffering(offer), update).tick();
+    expect(update).toHaveBeenCalledWith(offer);
+    await agentWith(hubOffering(offer)).tick(); // a dev agent: no selfUpdate, nothing happens
+    const same = vi.fn();
+    await agentWith(hubOffering({ ...offer, version: '0.1.0' }), same).tick();
+    expect(same).not.toHaveBeenCalled();
+  });
+
+  it('does not retry a failed update on every heartbeat', async () => {
+    const update = vi.fn().mockRejectedValue(new Error('bad release'));
+    const agent = agentWith(hubOffering(offer), update);
+    await agent.tick();
+    await vi.waitFor(() => expect(update).toHaveBeenCalledTimes(1));
+    await new Promise((r) => setTimeout(r, 0));
+    await agent.tick();
+    await agent.tick();
+    expect(update).toHaveBeenCalledTimes(1);
+  });
+});
+
