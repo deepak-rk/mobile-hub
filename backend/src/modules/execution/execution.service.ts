@@ -542,7 +542,7 @@ async function failForOfflineDevice(run: IExecutionRun): Promise<void> {
 async function setStage(
   run: IExecutionRun,
   name: StageName,
-  status: 'running' | 'done' | 'error',
+  status: 'running' | 'done' | 'error' | 'skipped',
   error?: string,
 ): Promise<void> {
   const stage = run.stages.find((s) => s.name === name);
@@ -1054,6 +1054,11 @@ export function isCompleteCache(cacheDir: string): boolean {
  *
  * Exported for testing.
  */
+/** True for an install command that empties node_modules before it runs (`npm ci`). Exported for testing. */
+export function deletesNodeModules(setup: RunCommand | null | undefined): boolean {
+  return setup?.command === 'npm' && setup.args[0] === 'ci';
+}
+
 export async function saveCacheIfMissing(repoDir: string, cacheDir: string | null): Promise<void> {
   if (!cacheDir || isCompleteCache(cacheDir)) return;
   const nodeModules = path.join(repoDir, 'node_modules');
@@ -1099,7 +1104,7 @@ async function runExecution(
   let cacheDir: string | null = null;
   // Built once the Appium endpoint is known, so the runner and the install
   // step share one environment and one redactor.
-  let runEnv = buildRunEnvironment({ configured: automation.env, variant: run.variant });
+  let runEnv = buildRunEnvironment({ configured: automation.env, variant: run.variant, suite: run.suite });
   const redact = createRedactor(automation.env);
 
   try {
@@ -1159,20 +1164,28 @@ async function runExecution(
       cwd = repoDir;
       await recordCommit(run, repoDir);
 
-      await setStage(run, 'restoring_cache', 'running');
-      const runnerPkg = runnerModule(automation.runner);
-      const restored = await restoreCache(run, repoDir, logStream, () => cancelledRuns.has(runId), {
-        seed: Boolean(input.setup) && !(input.setup?.command === 'npm' && input.setup.args[0] === 'ci'),
-        loadCheck: runnerPkg ? () => runnerLoads(repoDir, runnerPkg) : null,
-      });
-      cacheDir = restored.cacheDir;
-      await run.save(); // persist cacheKey set inside restoreCache
-      if (!restored.completed) {
-        await setStage(run, 'restoring_cache', 'error', 'cancelled');
-        await setStatus(run, 'cancelled');
-        return;
+      if (deletesNodeModules(input.setup)) {
+        // `npm ci` removes node_modules before installing, so a restored cache
+        // is copied in only to be deleted: measured live, a 41 s copy before
+        // a 25 s install that threw it away. No restore, and no save either.
+        logStream.write('restoring_cache: skipped, the install step (npm ci) removes node_modules first\n');
+        await setStage(run, 'restoring_cache', 'skipped');
+      } else {
+        await setStage(run, 'restoring_cache', 'running');
+        const runnerPkg = runnerModule(automation.runner);
+        const restored = await restoreCache(run, repoDir, logStream, () => cancelledRuns.has(runId), {
+          seed: Boolean(input.setup),
+          loadCheck: runnerPkg ? () => runnerLoads(repoDir, runnerPkg) : null,
+        });
+        cacheDir = restored.cacheDir;
+        await run.save(); // persist cacheKey set inside restoreCache
+        if (!restored.completed) {
+          await setStage(run, 'restoring_cache', 'error', 'cancelled');
+          await setStatus(run, 'cancelled');
+          return;
+        }
+        await setStage(run, 'restoring_cache', 'done');
       }
-      await setStage(run, 'restoring_cache', 'done');
     }
 
     if (input.setup && !cancelledRuns.has(runId)) {
@@ -1295,6 +1308,7 @@ async function runExecution(
             appPath: build?.artifactPath ?? undefined,
             runId,
             variant: run.variant,
+            suite: run.suite,
           });
         }
       } catch (err) {

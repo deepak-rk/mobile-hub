@@ -1,0 +1,49 @@
+.strip {
+  display: flex;
+  gap: 2px;
+  margin: var(--space-2) 0 var(--space-1);
+  padding: 0;
+  list-style: none;
+}
+
+.segment {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.bar {
+  display: block;
+  height: 4px;
+  border-radius: 2px;
+}
+
+.live {
+  animation: pulse 1.4s ease-in-out infinite;
+}
+
+.text {
+  display: block;
+  margin-top: 2px;
+  overflow: hidden;
+  font-size: var(--text-xs);
+  color: var(--text-secondary);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.measure {
+  color: var(--text-tertiary);
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes pulse {
+  50% {
+    opacity: 0.45;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .live {
+    animation: none;
+  }
+}

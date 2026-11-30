@@ -4,6 +4,7 @@ import * as os from 'os';
 import * as path from 'path';
 import {
   identifyInstalledPackage,
+  seededPackage,
   parsePackageList,
   cachedBuildPath,
   isCacheValid,
@@ -56,6 +57,33 @@ describe('parsePackageList', () => {
 
   it('returns an empty map for empty output', () => {
     expect(parsePackageList('').size).toBe(0);
+  });
+});
+
+describe('seededPackage', () => {
+  const table = new Map([
+    ['com.other', '1'],
+    ['com.example.app', '7'],
+  ]);
+
+  it('accepts the seed for a same-version reinstall that left the table unchanged', () => {
+    expect(seededPackage('com.example.app', table, new Map(table))).toBe('com.example.app');
+  });
+
+  it('refuses the seed when the device does not list that package', () => {
+    expect(seededPackage('com.missing', table, new Map(table))).toBeNull();
+  });
+
+  it('refuses the seed when anything in the table moved, since the diff already decided', () => {
+    const moved = new Map(table).set('com.other', '2');
+    expect(seededPackage('com.example.app', table, moved)).toBeNull();
+    const added = new Map(table).set('com.new', '1');
+    expect(seededPackage('com.example.app', table, added)).toBeNull();
+  });
+
+  it('returns null with no seed', () => {
+    expect(seededPackage(null, table, new Map(table))).toBeNull();
+    expect(seededPackage(undefined, table, new Map(table))).toBeNull();
   });
 });
 
@@ -451,13 +479,13 @@ describe('runInstall note reaching the hub', () => {
 
   const PKG = 'com.example.app';
 
-  function fakeAdb(opts: { dumpsys: 'ok' | 'fails' }) {
+  function fakeAdb(opts: { dumpsys: 'ok' | 'fails'; reinstall?: boolean }) {
     let listCalls = 0;
     return vi.fn(async (_cmd: string, args: string[]) => {
       const shell = args.slice(2).join(' ');
       if (shell.startsWith('shell pm list packages')) {
         listCalls += 1;
-        const after = listCalls > 1 ? `\npackage:${PKG} versionCode:5` : '';
+        const after = listCalls > 1 || opts.reinstall ? `\npackage:${PKG} versionCode:5` : '';
         return { stdout: `package:com.other versionCode:1${after}`, stderr: '' };
       }
       if (shell.startsWith('shell pm install')) return { stdout: 'Success\n', stderr: '' };
@@ -478,7 +506,7 @@ describe('runInstall note reaching the hub', () => {
     });
   }
 
-  async function install(adb: ReturnType<typeof fakeAdb>, grantPermissions: boolean) {
+  async function install(adb: ReturnType<typeof fakeAdb>, grantPermissions: boolean, knownPackage?: string) {
     cacheDir = fs.mkdtempSync(path.join(os.tmpdir(), 'mh-agent-install-'));
     const bytes = Buffer.from('apk-bytes');
     const reports: { status: string; error?: string; packageName?: string }[] = [];
@@ -498,6 +526,7 @@ describe('runInstall note reaching the hub', () => {
         sizeBytes: bytes.length,
         artifactUrl: null,
         grantPermissions,
+        knownPackage,
       },
       'adb',
       { runFn: adb, cacheDir },
@@ -516,6 +545,19 @@ describe('runInstall note reaching the hub', () => {
     const final = await install(fakeAdb({ dumpsys: 'fails' }), true);
     expect(final.status).toBe('done');
     expect(final.error).toMatch(/could not read them \(device offline\)/);
+  });
+
+  it('names a same-version reinstall from the seeded package, and grants its permissions', async () => {
+    const adb = fakeAdb({ dumpsys: 'ok', reinstall: true });
+    const final = await install(adb, true, PKG);
+    expect(final.packageName).toBe(PKG);
+    expect(adb.mock.calls.some(([, args]) => args.includes('grant'))).toBe(true);
+  });
+
+  it('leaves a same-version reinstall unnamed without a seed', async () => {
+    const final = await install(fakeAdb({ dumpsys: 'ok', reinstall: true }), true);
+    expect(final.status).toBe('done');
+    expect(final.packageName).toBeUndefined();
   });
 
   it('reports a clean done, with no note, when nothing went wrong', async () => {

@@ -1,3 +1,4 @@
+import { classifySuite } from './automation-commands';
 import * as path from 'path';
 
 /**
@@ -86,6 +87,8 @@ export interface RunEnvironmentInput {
   runId?: string;
   /** The project variant, passed as VARIANT. */
   variant?: string | null;
+  /** What the run selected, passed as RUN_SUITE (and RUN_TAG when it is a tag expression). */
+  suite?: string;
 }
 
 /** The Appium driver each platform needs — what WDIO sends as `appium:automationName`. */
@@ -142,6 +145,14 @@ export function buildRunEnvironment(input: RunEnvironmentInput): NodeJS.ProcessE
   // Per-run, like the values above: a configured VARIANT must not pin every run.
   if (input.variant) env.VARIANT = input.variant;
   else delete env.VARIANT;
+  // The selection is a runner flag already; these let a suite's own hooks
+  // (report titles, conditional setup) see it without parsing argv.
+  delete env.RUN_SUITE;
+  delete env.RUN_TAG;
+  if (input.suite) {
+    env.RUN_SUITE = input.suite;
+    if (classifySuite(input.suite) === 'tag') env.RUN_TAG = input.suite;
+  }
   return env;
 }
 

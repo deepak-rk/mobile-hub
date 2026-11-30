@@ -163,6 +163,26 @@ export function identifyInstalledPackage(
   return changed.length === 1 ? changed[0] : null;
 }
 
+/**
+ * The package a same-version reinstall installed, when the diff could not
+ * say: the name an earlier install of this build was identified as, accepted
+ * only when the package table did not move at all and still lists it. Any
+ * other change means the diff already had its chance (and found zero or
+ * several candidates), so a seed must not overrule it. Exported for testing.
+ */
+export function seededPackage(
+  known: string | null | undefined,
+  before: Map<string, string | null>,
+  after: Map<string, string | null>,
+): string | null {
+  if (!known || !after.has(known) || !before.has(known)) return null;
+  if (before.size !== after.size) return null;
+  for (const [name, version] of after) {
+    if (!before.has(name) || before.get(name) !== version) return null;
+  }
+  return known;
+}
+
 async function listInstalledPackages(
   adbPath: string,
   deviceUdid: string,
@@ -522,10 +542,10 @@ export async function runInstall(
     // table untouched and so cannot be attributed to this run. That case is
     // left unverified rather than passed off as verified, because a check that
     // silently no-ops is worse than no check: it reads as a guarantee.
-    const installedPackage = identifyInstalledPackage(
-      packagesBefore,
-      await listInstalledPackages(adbPath, deviceUdid, runFn),
-    );
+    const packagesAfter = await listInstalledPackages(adbPath, deviceUdid, runFn);
+    const installedPackage =
+      identifyInstalledPackage(packagesBefore, packagesAfter) ??
+      seededPackage(pending.knownPackage, packagesBefore, packagesAfter);
     const verifyWarning = installedPackage
       ? await verifyPackageInstalled(adbPath, deviceUdid, installedPackage, runFn)
       : null;

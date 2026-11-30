@@ -5,6 +5,7 @@ import * as path from 'path';
 import {
   CACHE_COMPLETE_MARKER,
   CACHE_META_FILE,
+  deletesNodeModules,
   installEnvironment,
   nearestCacheEntry,
   runnerLoads,
@@ -72,5 +73,14 @@ describe('dependency install hardening', () => {
     expect(await runnerLoads(repo, 'missing-runner')).toBe(false);
     expect(runnerModule('wdio')).toBe('@wdio/cli');
     expect(runnerModule('custom')).toBeNull();
+  });
+});
+
+describe('deletesNodeModules', () => {
+  it('is true only for npm ci, whose first act is emptying node_modules', () => {
+    expect(deletesNodeModules({ command: 'npm', args: ['ci'] })).toBe(true);
+    expect(deletesNodeModules({ command: 'npm', args: ['install'] })).toBe(false);
+    expect(deletesNodeModules({ command: 'yarn', args: ['install'] })).toBe(false);
+    expect(deletesNodeModules(null)).toBe(false);
   });
 });

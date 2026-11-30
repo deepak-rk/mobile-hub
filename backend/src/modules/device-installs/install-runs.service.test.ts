@@ -188,6 +188,26 @@ describe('getPendingInstallsForMachine', () => {
     // The agent must then show indeterminate progress, not a fabricated bar.
     expect(pending.sizeBytes).toBeNull();
   });
+
+  it('seeds the package an earlier install of the same build was identified as', async () => {
+    const queued = {
+      id: 'run-2',
+      buildId: { toString: () => 'build-1' },
+      platform: 'android',
+      targets: [{ deviceUdid: 'd1', machineId: 'host-1', status: 'queued' }],
+    };
+    const earlier = { buildId: { toString: () => 'build-1' }, targets: [{ packageName: 'com.example.app' }] };
+    vi.spyOn(InstallRun, 'find')
+      .mockResolvedValueOnce([queued] as never)
+      .mockResolvedValueOnce([earlier] as never);
+    vi.spyOn(Build, 'find').mockReturnValue({
+      select: vi.fn().mockResolvedValue([{ id: 'build-1', sizeBytes: 1, artifactUrl: '' }]),
+    } as never);
+
+    const [pending] = await getPendingInstallsForMachine('host-1');
+
+    expect(pending.knownPackage).toBe('com.example.app');
+  });
 });
 
 describe('getActiveInstallCountForMachine', () => {

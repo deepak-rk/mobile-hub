@@ -43,6 +43,14 @@ export interface PendingInstall {
    * tells it. Android only; see installer.ts's `grantRuntimePermissions`.
    */
   grantPermissions: boolean;
+  /**
+   * The package an earlier install of this same build was identified as, or
+   * null. A same-version reinstall leaves the device's package table
+   * unchanged, so the diff cannot name the package; this seeds it so the
+   * install can still be verified and granted permissions. Absent from older
+   * hubs.
+   */
+  knownPackage?: string | null;
 }
 
 export interface PendingUninstall {

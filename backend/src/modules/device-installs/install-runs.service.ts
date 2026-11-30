@@ -240,6 +240,35 @@ export interface PendingInstall {
    * since the agent has no access to org config itself. Android only.
    */
   grantPermissions: boolean;
+  /**
+   * The package an earlier install of this same build was identified as, or
+   * null. A same-version reinstall leaves the device's package table
+   * unchanged, so the diff cannot name the package; this seeds it so the
+   * install can still be verified and granted permissions. Absent from older
+   * hubs.
+   */
+  knownPackage?: string | null;
+}
+
+/**
+ * The package each build was identified as by an earlier finished install,
+ * keyed by build id. Builds never identified are absent.
+ */
+export async function knownPackagesByBuild(buildIds: string[]): Promise<Map<string, string>> {
+  const known = new Map<string, string>();
+  if (buildIds.length === 0) return known;
+  const runs = await InstallRun.find(
+    { buildId: { $in: buildIds }, 'targets.packageName': { $type: 'string' } },
+    { buildId: 1, 'targets.packageName': 1 },
+    { sort: { createdAt: -1 } },
+  );
+  for (const run of runs) {
+    const id = run.buildId.toString();
+    if (known.has(id)) continue;
+    const name = run.targets.find((t) => t.packageName)?.packageName;
+    if (name) known.set(id, name);
+  }
+  return known;
 }
 
 /**
@@ -269,6 +298,7 @@ export async function getPendingInstallsForMachine(
   const builds = await Build.find({ _id: { $in: buildIds } }).select('sizeBytes artifactUrl');
   const sizeByBuildId = new Map(builds.map((b) => [b.id as string, b.sizeBytes]));
   const artifactUrlByBuildId = new Map(builds.map((b) => [b.id as string, b.artifactUrl || null]));
+  const knownPackages = await knownPackagesByBuild(buildIds);
 
   const pending: PendingInstall[] = [];
   for (const run of runs) {
@@ -283,6 +313,7 @@ export async function getPendingInstallsForMachine(
           sizeBytes: sizeByBuildId.get(buildId) ?? null,
           artifactUrl: artifactUrlByBuildId.get(buildId) ?? null,
           grantPermissions: grantPermissionsOnInstall,
+          ...(knownPackages.has(buildId) ? { knownPackage: knownPackages.get(buildId) } : {}),
         });
       }
     }

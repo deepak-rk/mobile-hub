@@ -18,6 +18,16 @@ describe('buildRunEnvironment', () => {
     expect(buildRunEnvironment({ configured: { VARIANT: 'pinned' } }).VARIANT).toBeUndefined();
   });
 
+  it('passes the selection as RUN_SUITE, and RUN_TAG only for a tag expression', () => {
+    const tagged = buildRunEnvironment({ configured: { RUN_TAG: 'pinned' }, suite: '@smoke and not @slow' });
+    expect(tagged.RUN_SUITE).toBe('@smoke and not @slow');
+    expect(tagged.RUN_TAG).toBe('@smoke and not @slow');
+    const feature = buildRunEnvironment({ configured: { RUN_TAG: 'pinned' }, suite: 'features/login.feature' });
+    expect(feature.RUN_SUITE).toBe('features/login.feature');
+    expect(feature.RUN_TAG).toBeUndefined();
+    expect(buildRunEnvironment({ configured: { RUN_SUITE: 'pinned' } }).RUN_SUITE).toBeUndefined();
+  });
+
   it('does not pass through an arbitrary parent variable', () => {
     process.env.MH_FAKE_SECRET = 'super-secret-token';
     const env = buildRunEnvironment({ configured: {} });

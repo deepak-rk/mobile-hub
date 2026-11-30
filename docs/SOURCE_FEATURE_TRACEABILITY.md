@@ -117,6 +117,10 @@ The reviews were *right* about everything I could verify that wasn't stale — i
 | KPI meters (Today) | **DONE 2026-11-30** | ✅ `execution/lib/kpis.ts`, `components/KpiMeters.tsx` |
 | Feature flag runtime override | **DONE 2026-11-30** | ✅ `config/lib/overrides.ts`, `FeatureOverrideBanner.tsx` |
 | Build catalogue by platform + changelog | **DONE 2026-11-30** | ✅ `builds/lib/changelog.ts`, `components/Changelog.tsx` |
+| RUN_SUITE / RUN_TAG run env | **DONE 2026-11-30** | ✅ `execution/run-environment.ts` |
+| Seeded package for same-version reinstalls | **DONE 2026-11-30** | ✅ `knownPackagesByBuild`, `agent/installer.ts` `seededPackage` |
+| Stage strip on live runs | **DONE 2026-11-30** | ✅ `components/StageStrip.tsx` |
+| Skip cache restore under npm ci | **DONE 2026-11-30** | ✅ `deletesNodeModules` in `execution.service.ts` |
 | Per-device independent status/errors | **DONE** | ✅ embedded `targets[]` |
 | Install takes no device lock | **DROP** (deliberate) | ✅ Recorded decision. Compensated by `activeInstall` on the device card. |
 | Install-in-progress visible on the device | **DONE** — abandoned-target gap fixed 2026-09-23 | ✅ `activeInstall` derived per request + badge. But a target the agent started and then died on was never cleaned up by anyone: the agent re-reads only `queued`, so one left at `transferring` was never retried *and* never failed, leaving the device showing "Installing" indefinitely while the stale-host sweep simultaneously marked it offline. Now failed by `markStaleHostsOffline` (which already released that host's locks) rather than at hub startup — these targets are agent-owned, so a hub restart leaves them legitimately running and failing them would invite a duplicate install. `queued` deliberately excluded: the returning agent resumes those normally. 4 new tests. See `docs/LESSONS.md` 2026-09-23. |

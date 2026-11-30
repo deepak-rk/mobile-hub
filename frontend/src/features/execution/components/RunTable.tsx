@@ -8,6 +8,7 @@ import type { ExecutionRun } from '../types';
 import { failureReason, runSource, shortRunId } from '../lib/runPresentation';
 import { ResultBar } from './ResultBar';
 import { LogTail } from './LogTail';
+import { StageStrip } from './StageStrip';
 import styles from './RunTable.module.css';
 
 const columnHelper = createColumnHelper<ExecutionRun>();
@@ -179,6 +180,7 @@ export function RunTable({ runs, selection }: { runs: ExecutionRun[]; selection?
             {row.original.status === 'preparing' || row.original.status === 'running' ? (
               <Tr>
                 <td colSpan={row.getVisibleCells().length} className={styles.tailCell}>
+                  <StageStrip stages={row.original.stages ?? []} />
                   <LogTail runId={row.original._id} />
                 </td>
               </Tr>

@@ -372,3 +372,11 @@ A run passed, and its device stayed In use. The run released the device last, af
 
 **Rule:** at the end of a job, release shared resources (device locks) before slow local cleanup, and give every lock a sweep that checks its holder still exists and is still running. Editing backend files while a live run is in flight restarts the hub: either avoid it, or treat what it shakes out as a real restart test.
 
+## 2026-11-30 — A cache that every run copied in and then deleted
+
+The default install is `npm ci`, and `npm ci` deletes node_modules before it installs. Every run still restored the dependency cache first: 41 s of copying, then 25 s of `npm ci` that threw the copy away. The install command's own doc comment said so; the restore step never asked which command came next. Watching a live run's per-stage times (the new stage strip) is what made it visible.
+
+**Rule:** a step that prepares state for the next step must check that the next step keeps it. Read per-stage timings of a real run whenever a pipeline changes, not just its pass or fail.
+
+Also, again: I edited a backend file while a run was executing, and the tsx restart failed it (`hub_restarted`, device released correctly). Wait for runs to end before editing backend code.
+
