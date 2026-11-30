@@ -16,6 +16,7 @@ import {
 import { useRunStream } from '../api/useRunStream';
 import type { ExecutionRun } from '../types';
 import { LogViewer } from '../components/LogViewer';
+import { CinemaPanel } from '../components/CinemaPanel';
 import { useAuth } from '@/features/auth/useAuth';
 import { useDevice } from '@/features/devices/api/devices.api';
 import { DeviceStream } from '@/features/devices/components/DeviceStream';
@@ -398,6 +399,7 @@ export function RunDetailPage() {
                 </Card>
               ) : null}
 
+              <CinemaPanel runId={run._id} live={isInFlight(run.status)} frameUrl={(name) => artifactUrl(run._id, `frames/${name}`)} />
               {run.testSummary ? <TestSummaryPanel runId={run._id} summary={run.testSummary} /> : null}
               {combined && combined.runIds.length > 1 ? <CombinedPanel combined={combined} /> : null}
 

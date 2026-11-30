@@ -17,6 +17,7 @@ import type { IExecutionRun } from './execution-run.model';
 import { subscribeToExecutionEvents } from './execution.events';
 import { resolveInstallCommand, resolveRunCommand } from './automation-commands';
 import { runsToCsv } from './run-export';
+import { listRunFrames, runFramesDir } from '../device-jobs/device-jobs.service';
 import { branchRefSchema, discoverSuites, SuiteDiscoveryError } from './suites/suites.service';
 import { discoverBranches, BranchDiscoveryError } from './branches.service';
 import { ExecutionRun } from './execution-run.model';
@@ -542,6 +543,19 @@ export const executionRoutes: FastifyPluginAsync = async (app) => {
       throw new NotFoundError('No such evidence for this run.', 'EVIDENCE_UNAVAILABLE');
     }
     return reply.sendFile(file, path.join(run.artifactsPath, ALLURE_RESULTS_DIRNAME));
+  });
+
+  // Cinema: the run's frames, oldest first, and one frame by name.
+  app.get('/:id/frames', async (req) => {
+    const { id } = req.params as { id: string };
+    return listRunFrames(id);
+  });
+  app.get('/:id/frames/:name', async (req, reply) => {
+    const { id, name } = req.params as { id: string; name: string };
+    if (!/^\d+\.png$/.test(name)) throw new NotFoundError('No such frame.');
+    const dir = await runFramesDir(id);
+    if (!dir || !fs.existsSync(path.join(dir, name))) throw new NotFoundError('No such frame.');
+    return reply.header('Cache-Control', 'private, max-age=86400').sendFile(name, dir);
   });
 
   /**

@@ -51,6 +51,10 @@ const envSchema = z.object({
   // Agents download the newest ready build of an app their devices recently
   // had installed, ahead of the next install (see getPrestageBuildsForMachine).
   AGENT_PRESTAGE_BUILDS: z.enum(['true', 'false']).default('true').transform((v) => v === 'true'),
+  // Cinema: a screenshot of the device every N seconds while a run executes
+  // (0 turns it off), at most EXECUTION_RECORD_FRAMES_MAX per run.
+  EXECUTION_RECORD_FRAMES_SECONDS: z.coerce.number().int().min(0).default(5),
+  EXECUTION_RECORD_FRAMES_MAX: z.coerce.number().int().min(1).default(120),
   STREAM_START_STAGGER_MS: z.coerce.number().int().min(0).default(750),
   // Upper bound on one run's test command. Without it a hung runner kept its
   // run `running` forever — the lock TTL eventually freed the device, but the

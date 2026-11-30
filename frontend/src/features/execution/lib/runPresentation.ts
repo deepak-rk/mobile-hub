@@ -42,3 +42,9 @@ export function resultBar(summary: ExecutionRun['testSummary']): { total: number
     .map((s) => ({ ...s, percent: (s.count / summary.total) * 100 }));
   return { total: summary.total, segments };
 }
+
+/** "t+1m05s" from the first frame. */
+export function offsetLabel(ms: number): string {
+  const s = Math.max(0, Math.round(ms / 1000));
+  return s < 60 ? `t+${s}s` : `t+${Math.floor(s / 60)}m${String(s % 60).padStart(2, '0')}s`;
+}

@@ -1,0 +1,41 @@
+.head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: var(--space-2);
+}
+
+.title {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text-tertiary);
+}
+
+.meta {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+
+.frame {
+  display: block;
+  width: 100%;
+  max-height: 520px;
+  object-fit: contain;
+  background: var(--bg-canvas);
+  border: 1px solid var(--border-default);
+}
+
+.scrub {
+  width: 100%;
+  margin: var(--space-2) 0;
+  accent-color: var(--accent);
+}
+
+.controls {
+  display: flex;
+  gap: var(--space-2);
+  justify-content: center;
+}

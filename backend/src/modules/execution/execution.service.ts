@@ -1,5 +1,6 @@
 import * as fs from 'fs';
 import { recordActivity } from '../activity/activity.service';
+import { queueRunFrame } from '../device-jobs/device-jobs.service';
 import * as path from 'path';
 import * as os from 'os';
 import * as crypto from 'crypto';
@@ -534,6 +535,28 @@ async function setStage(
  * outcome — never throws for a process-level failure, so every caller can
  * always record a stage result. See common/process-supervisor.ts for why.
  */
+/**
+ * Asks for a device screenshot every EXECUTION_RECORD_FRAMES_SECONDS while a
+ * run executes, up to EXECUTION_RECORD_FRAMES_MAX, Android only (the
+ * screenshot action is). Best effort: a failed request is skipped, never
+ * the run's problem.
+ */
+export function startFrameRecorder(run: Pick<IExecutionRun, 'id' | 'machineId' | 'deviceUdid'> & { platform?: string | null }): { stop: () => void } {
+  const seconds = env.EXECUTION_RECORD_FRAMES_SECONDS;
+  if (seconds <= 0 || (run.platform && run.platform !== 'android')) return { stop: () => {} };
+  let taken = 0;
+  const tick = (): void => {
+    if (taken >= env.EXECUTION_RECORD_FRAMES_MAX) return;
+    taken++;
+    queueRunFrame(run.machineId, run.deviceUdid, run.id as string).catch((err: unknown) =>
+      console.error(`cinema: could not queue a frame for ${run.id as string}:`, err),
+    );
+  };
+  tick();
+  const timer = setInterval(tick, seconds * 1000);
+  return { stop: () => clearInterval(timer) };
+}
+
 /** npm's answer when the registry's metadata lags what it publishes (`ETARGET`, "No matching version found"). */
 export function isStaleRegistryError(output: string): boolean {
   return /\bETARGET\b|No matching version found for/i.test(output);
@@ -1167,6 +1190,8 @@ async function runExecution(
       liveBusy = true;
       void boardWrite('live', applyLiveResults(run, cases)).finally(() => (liveBusy = false));
     }, LIVE_RESULTS_POLL_MS);
+    // Cinema: frames of the device while the suite runs, for a replay.
+    const recorder = startFrameRecorder(run);
     let runOutcome: Awaited<ReturnType<typeof runCommand>>;
     try {
       runOutcome = await runCommand(input.run, cwd, logStream, runId, {
@@ -1176,6 +1201,7 @@ async function runExecution(
       });
     } finally {
       clearInterval(liveTimer);
+      recorder.stop();
     }
 
     // The only stage whose nonzero exit is a genuine *test* result.

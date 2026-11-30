@@ -1,4 +1,6 @@
 import { EventEmitter } from 'events';
+import mongoose, { Types } from 'mongoose';
+import { ExecutionRun } from '../execution/execution-run.model';
 import * as fs from 'fs';
 import * as path from 'path';
 import { env } from '../../config/env';
@@ -244,11 +246,15 @@ export async function storeJobArtifact(id: string, machineId: string | null, byt
   if (bytes.length === 0 || bytes.length > MAX_ARTIFACT_BYTES || !bytes.subarray(0, 8).equals(PNG_SIGNATURE)) {
     throw new ValidationError('Not a PNG, or larger than 20 MB.', 'BAD_ARTIFACT');
   }
-  const fileName = `${String(job._id)}.png`;
-  await fs.promises.mkdir(ARTIFACT_DIR(), { recursive: true });
-  const tmp = path.join(ARTIFACT_DIR(), `${fileName}.part`);
+  // A run's frame goes with that run's artifacts (kept with the run); any
+  // other screenshot into the 24 h job folder.
+  const runDir = job.runId ? await runFramesDir(job.runId) : null;
+  const dir = runDir ?? ARTIFACT_DIR();
+  const fileName = runDir ? `${(job.startedAt ?? job.createdAt).getTime()}.png` : `${String(job._id)}.png`;
+  await fs.promises.mkdir(dir, { recursive: true });
+  const tmp = path.join(dir, `${fileName}.part`);
   await fs.promises.writeFile(tmp, bytes);
-  await fs.promises.rename(tmp, path.join(ARTIFACT_DIR(), fileName));
+  await fs.promises.rename(tmp, path.join(dir, fileName));
   const updated = await DeviceJob.findOneAndUpdate(
     { _id: job._id, artifact: null },
     { $set: { artifact: { fileName, bytes: bytes.length, contentType: 'image/png' } } },
@@ -282,3 +288,43 @@ export async function sweepJobArtifacts(now = Date.now()): Promise<number> {
   }
   return removed;
 }
+
+// ---------------------------------------------------------------- run frames (cinema)
+
+/** Where a run's frames live: `<run artifacts>/frames`, or null for an unknown run. */
+export async function runFramesDir(runId: string): Promise<string | null> {
+  if (!Types.ObjectId.isValid(runId)) return null;
+  const run = await ExecutionRun.findById(runId).select('artifactsPath');
+  return run?.artifactsPath ? path.join(run.artifactsPath, 'frames') : null;
+}
+
+/**
+ * Asks the device's agent for one screenshot for a run's replay. Queued
+ * straight onto the job pipeline, not through createDeviceJob: the run holds
+ * the device, and a screenshot changes nothing on it.
+ */
+export async function queueRunFrame(machineId: string, deviceUdid: string, runId: string): Promise<void> {
+  // Not connected (unit tests, a reconnect): no frame rather than a write that waits.
+  if (mongoose.connection.readyState !== mongoose.ConnectionStates.connected) return;
+  await DeviceJob.create({
+    machineId,
+    deviceUdid,
+    action: { kind: 'screenshot' },
+    requestedBy: `run:${runId}`,
+    idempotencyKey: null,
+    runId,
+  });
+  jobEvents.emit(machineId);
+}
+
+/** A run's frames, oldest first, with the time each was taken. */
+export async function listRunFrames(runId: string): Promise<Array<{ name: string; at: number }>> {
+  const dir = await runFramesDir(runId);
+  if (!dir) return [];
+  const names = await fs.promises.readdir(dir).catch(() => [] as string[]);
+  return names
+    .filter((n) => /^\d+\.png$/.test(n))
+    .map((name) => ({ name, at: Number(name.slice(0, -4)) }))
+    .sort((a, b) => a.at - b.at);
+}
+

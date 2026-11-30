@@ -362,3 +362,19 @@ export function useCombinedResults(runId: string, enabled: boolean) {
   });
 }
 
+export interface RunFrame {
+  name: string;
+  /** When the frame was taken (ms since the epoch). */
+  at: number;
+}
+
+/** A run's replay frames; polled while the run is still going. */
+export function useRunFrames(runId: string, live: boolean) {
+  return useQuery({
+    queryKey: ['runs', runId, 'frames'],
+    queryFn: async () => (await api.get<RunFrame[]>(`/execution/${encodeURIComponent(runId)}/frames`)).data,
+    enabled: Boolean(runId),
+    refetchInterval: live ? 5000 : false,
+  });
+}
+

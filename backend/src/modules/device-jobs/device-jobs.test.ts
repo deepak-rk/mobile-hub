@@ -14,7 +14,10 @@ import {
   waitForJob,
   storeJobArtifact,
   readJobArtifact,
+  queueRunFrame,
+  listRunFrames,
 } from './device-jobs.service';
+import { ExecutionRun } from '../execution/execution-run.model';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -187,6 +190,31 @@ describe.runIf(Boolean(uri))('device jobs (MongoDB)', () => {
     const done = await reportDeviceJob(String(listed.job._id), 'host-a', { status: 'succeeded', output: many });
     expect(done.output).toBe(many);
     expect(JSON.parse(done.output ?? '[]')).toHaveLength(300);
+  });
+
+  it('stores a run frame with that run, named by time, and lists the frames in order', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'run-frames-'));
+    await phone({ lock: { heldBy: 'runner', sessionId: 'r', acquiredAt: new Date(), reason: 'execution:r' }, status: 'in-use' });
+    const runId = new mongoose.Types.ObjectId();
+    await ExecutionRun.collection.insertOne({ _id: runId, artifactsPath: dir });
+    const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(20, 1)]);
+    try {
+      await queueRunFrame('host-a', 'emulator-5554', String(runId));
+      await queueRunFrame('host-a', 'emulator-5554', String(runId));
+      for (let i = 0; i < 2; i++) {
+        const job = await claimNextJob('host-a');
+        expect(job?.runId).toBe(String(runId));
+        await storeJobArtifact(String(job!._id), 'host-a', png);
+      }
+      const frames = await listRunFrames(String(runId));
+      expect(frames).toHaveLength(2);
+      expect(frames[0].at).toBeLessThanOrEqual(frames[1].at);
+      expect(fs.existsSync(path.join(dir, 'frames', frames[0].name))).toBe(true);
+      expect(await listRunFrames(new mongoose.Types.ObjectId().toString())).toEqual([]);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+      await ExecutionRun.deleteMany({});
+    }
   });
 });
 
