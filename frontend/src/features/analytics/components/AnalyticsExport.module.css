@@ -1,0 +1,17 @@
+.export {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin: 0 0 var(--space-3);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+}
+
+.export a {
+  color: var(--accent);
+}
+
+.label {
+  color: var(--text-tertiary);
+  letter-spacing: 0.1em;
+}

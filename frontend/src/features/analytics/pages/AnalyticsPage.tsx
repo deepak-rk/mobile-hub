@@ -30,6 +30,7 @@ import {
   useTestCaseFlakiness,
 } from '../api/analytics.api';
 import { AnalyticsFilterBar } from '../components/AnalyticsFilterBar';
+import { AnalyticsExport } from '../components/AnalyticsExport';
 import { useAnalyticsFilters } from '../hooks/useAnalyticsFilters';
 import type { AnalyticsAggregate, DeviceBreakdown, SuiteBreakdown } from '../types';
 import styles from './AnalyticsPage.module.css';
@@ -615,6 +616,7 @@ export function AnalyticsPage() {
         window={window}
         onWindowChange={setWindow}
       />
+      <AnalyticsExport project={project} platform={platform} window={window} />
 
       <QueryBoundary
         isPending={isPending}

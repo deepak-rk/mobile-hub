@@ -89,7 +89,7 @@ export const agentReleasesRoutes: FastifyPluginAsync = async (app) => {
   app.get('/', async () => {
     const [desired, hosts] = await Promise.all([
       getDesiredVersion(),
-      Host.find({}, { machineId: 1, hostname: 1, agentVersion: 1, lastHeartbeatAt: 1 }).lean(),
+      Host.find({}, { machineId: 1, hostname: 1, agentVersion: 1, lastHeartbeatAt: 1, versionHistory: { $slice: 5 } }).lean(),
     ]);
     return { releases: listReleases(), desired, hosts };
   });

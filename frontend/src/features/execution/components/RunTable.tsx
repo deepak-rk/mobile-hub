@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { createColumnHelper, flexRender, getCoreRowModel, getSortedRowModel, SortingState, useReactTable } from '@tanstack/react-table';
 import { Mono, Table, Tbody, Td, Th, Thead, Tr } from 'react-design-kit';
@@ -7,6 +7,7 @@ import { formatDurationBetween, formatRelative } from 'ts-format-utils';
 import type { ExecutionRun } from '../types';
 import { failureReason, runSource, shortRunId } from '../lib/runPresentation';
 import { ResultBar } from './ResultBar';
+import { LogTail } from './LogTail';
 import styles from './RunTable.module.css';
 
 const columnHelper = createColumnHelper<ExecutionRun>();
@@ -168,11 +169,21 @@ export function RunTable({ runs, selection }: { runs: ExecutionRun[]; selection?
       </Thead>
       <Tbody>
         {table.getRowModel().rows.map((row) => (
-          <Tr key={row.id}>
-            {row.getVisibleCells().map((cell) => (
-              <Td key={cell.id}>{flexRender(cell.column.columnDef.cell, cell.getContext())}</Td>
-            ))}
-          </Tr>
+          <Fragment key={row.id}>
+            <Tr>
+              {row.getVisibleCells().map((cell) => (
+                <Td key={cell.id}>{flexRender(cell.column.columnDef.cell, cell.getContext())}</Td>
+              ))}
+            </Tr>
+            {/* Started (preparing installs, running tests): the log is moving. Queued has none yet. */}
+            {row.original.status === 'preparing' || row.original.status === 'running' ? (
+              <Tr>
+                <td colSpan={row.getVisibleCells().length} className={styles.tailCell}>
+                  <LogTail runId={row.original._id} />
+                </td>
+              </Tr>
+            ) : null}
+          </Fragment>
         ))}
       </Tbody>
     </Table>

@@ -18,7 +18,7 @@ import { acquireLock, getDevice, releaseLock } from '../devices/devices.service'
 import { getBuild } from '../builds/builds.service';
 import { assertDriverInstalled, ensureAppiumServer, closeActiveSessions } from './appium.service';
 import { buildRunEnvironment, createRedactor } from './run-environment';
-import { classifySuite } from './automation-commands';
+import { classifySuite, runnerModule } from './automation-commands';
 import { checkoutWorktree, cleanupSharedRepos } from './repo-checkout';
 import { ensureAppOnDevice } from './app-preflight';
 import { applyLiveResults, markRunScenarios, settleRunScenarios } from './scenario-status/scenario-status.service';
@@ -557,6 +557,25 @@ export function startFrameRecorder(run: Pick<IExecutionRun, 'id' | 'machineId' |
   return { stop: () => clearInterval(timer) };
 }
 
+/**
+ * The install step's environment: npm gives up on a stalled fetch after a
+ * minute and retries it 3 times, instead of its defaults (5 min per fetch,
+ * which with the step timeout means one dead connection fails the run).
+ * A value the project or host already sets wins.
+ */
+export function installEnvironment(base: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+  const out = { ...base };
+  const defaults: Record<string, string> = {
+    npm_config_fetch_timeout: '60000',
+    npm_config_fetch_retries: '3',
+    npm_config_fetch_retry_maxtimeout: '60000',
+  };
+  for (const [key, value] of Object.entries(defaults)) {
+    if (out[key] === undefined && out[key.toUpperCase()] === undefined) out[key] = value;
+  }
+  return out;
+}
+
 /** npm's answer when the registry's metadata lags what it publishes (`ETARGET`, "No matching version found"). */
 export function isStaleRegistryError(output: string): boolean {
   return /\bETARGET\b|No matching version found for/i.test(output);
@@ -682,11 +701,68 @@ export async function copyDirCancellable(
   return !isCancelled();
 }
 
+/** Stored with each cache entry, so a miss can find a close one to start from. */
+export const CACHE_META_FILE = '.mobilehub-cache-meta.json';
+
+interface CacheMeta {
+  name: string | null;
+  platform: string;
+  node: string;
+  savedAt: string;
+}
+
+function packageName(repoDir: string): string | null {
+  try {
+    return (JSON.parse(fs.readFileSync(path.join(repoDir, 'package.json'), 'utf8')) as { name?: string }).name ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * On a miss, the newest complete entry for the same project (package name)
+ * on the same platform and Node: most of its packages are the ones the
+ * install needs, so starting from it turns a cold install into a short one.
+ * Never one for another platform or Node, whose native addons would not load.
+ * Exported for testing.
+ */
+export function nearestCacheEntry(
+  cacheRoot: string,
+  name: string | null,
+  platform: string = process.platform,
+  node: string = process.version,
+): string | null {
+  if (!name || !fs.existsSync(cacheRoot)) return null;
+  let best: { dir: string; at: string } | null = null;
+  for (const entry of fs.readdirSync(cacheRoot)) {
+    const dir = path.join(cacheRoot, entry);
+    if (!isCompleteCache(dir)) continue;
+    let meta: CacheMeta;
+    try {
+      meta = JSON.parse(fs.readFileSync(path.join(dir, CACHE_META_FILE), 'utf8')) as CacheMeta;
+    } catch {
+      continue;
+    }
+    if (meta.name !== name || meta.platform !== platform || meta.node !== node) continue;
+    if (!best || meta.savedAt > best.at) best = { dir, at: meta.savedAt };
+  }
+  return best?.dir ?? null;
+}
+
+/**
+ * Restores node_modules for this checkout. On a hit the entry is load-checked
+ * (`loadCheck`, importing the runner): a tree that copies fine but does not
+ * load (a native addon built elsewhere, a truncated package) is dropped from
+ * the cache and the run continues as a miss, rather than failing every run
+ * with that key. On a miss, `seed` allows starting from the nearest entry
+ * (pointless before `npm ci`, which deletes node_modules first).
+ */
 async function restoreCache(
   run: IExecutionRun,
   repoDir: string,
   logStream: fs.WriteStream,
   isCancelled: () => boolean,
+  options: { seed: boolean; loadCheck: (() => Promise<boolean>) | null } = { seed: false, loadCheck: null },
 ): Promise<{ cacheDir: string | null; completed: boolean }> {
   const cacheKey = computeCacheKey(repoDir);
   run.cacheKey = cacheKey;
@@ -708,10 +784,33 @@ async function restoreCache(
   logStream.write(line);
   publishExecutionEvent(run.id as string, { type: 'log', line });
 
-  const completed = hit
-    ? await copyDirCancellable(cacheDir, path.join(repoDir, 'node_modules'), isCancelled)
-    : true;
-  return { cacheDir, completed };
+  const say = (text: string): void => {
+    logStream.write(text);
+    publishExecutionEvent(run.id as string, { type: 'log', line: text });
+  };
+  const nodeModules = path.join(repoDir, 'node_modules');
+
+  if (hit) {
+    if (!(await copyDirCancellable(cacheDir, nodeModules, isCancelled))) return { cacheDir, completed: false };
+    if (options.loadCheck && !(await options.loadCheck())) {
+      say(`restoring_cache: the cached dependencies do not load here; dropping cache ${cacheKey} and installing fresh\n`);
+      fs.rmSync(nodeModules, { recursive: true, force: true });
+      fs.rmSync(cacheDir, { recursive: true, force: true });
+    }
+    return { cacheDir, completed: true };
+  }
+
+  if (options.seed) {
+    const near = nearestCacheEntry(path.dirname(cacheDir), packageName(repoDir));
+    if (near) {
+      say(`restoring_cache: starting from the nearest cache (${path.basename(near)}); the install brings it up to date\n`);
+      if (!(await copyDirCancellable(near, nodeModules, isCancelled))) return { cacheDir, completed: false };
+      // The seed's own bookkeeping files must not end up in the new entry.
+      fs.rmSync(path.join(nodeModules, CACHE_COMPLETE_MARKER), { force: true });
+      fs.rmSync(path.join(nodeModules, CACHE_META_FILE), { force: true });
+    }
+  }
+  return { cacheDir, completed: true };
 }
 
 /** The directory name a runner's Allure reporter writes, per docs/modules/execution.md. */
@@ -939,6 +1038,8 @@ export async function saveCacheIfMissing(repoDir: string, cacheDir: string | nul
   const tmp = `${cacheDir}.tmp-${process.pid}-${crypto.randomBytes(4).toString('hex')}`;
   try {
     await fs.promises.cp(nodeModules, tmp, { recursive: true });
+    const meta: CacheMeta = { name: packageName(repoDir), platform: process.platform, node: process.version, savedAt: new Date().toISOString() };
+    fs.writeFileSync(path.join(tmp, CACHE_META_FILE), JSON.stringify(meta));
     fs.writeFileSync(path.join(tmp, CACHE_COMPLETE_MARKER), new Date().toISOString());
     // An incomplete entry from before this fix (no marker) is not a cache, it
     // is debris in the way — remove it so the rename can land.
@@ -1034,7 +1135,11 @@ async function runExecution(
       await recordCommit(run, repoDir);
 
       await setStage(run, 'restoring_cache', 'running');
-      const restored = await restoreCache(run, repoDir, logStream, () => cancelledRuns.has(runId));
+      const runnerPkg = runnerModule(automation.runner);
+      const restored = await restoreCache(run, repoDir, logStream, () => cancelledRuns.has(runId), {
+        seed: Boolean(input.setup) && !(input.setup?.command === 'npm' && input.setup.args[0] === 'ci'),
+        loadCheck: runnerPkg ? () => runnerLoads(repoDir, runnerPkg) : null,
+      });
       cacheDir = restored.cacheDir;
       await run.save(); // persist cacheKey set inside restoreCache
       if (!restored.completed) {
@@ -1064,7 +1169,13 @@ async function runExecution(
         const keepTail = (text: string): void => {
           tail = (tail + text).slice(-20_000);
         };
-        let setupOutcome = await runCommand(input.setup, cwd, logStream, runId, { env: runEnv, redact, onOutput: keepTail });
+        const setupContext = {
+          env: installEnvironment(runEnv),
+          redact,
+          onOutput: keepTail,
+          timeoutMs: env.EXECUTION_INSTALL_TIMEOUT_MINUTES * 60_000,
+        };
+        let setupOutcome = await runCommand(input.setup, cwd, logStream, runId, setupContext);
         // A registry serving stale metadata answers ETARGET for a version it
         // does publish; the same install usually works a moment later. Once,
         // and only for that error: any other failure is real.
@@ -1073,7 +1184,7 @@ async function runExecution(
           logStream.write(line);
           publishExecutionEvent(runId, { type: 'log', line });
           tail = '';
-          setupOutcome = await runCommand(input.setup, cwd, logStream, runId, { env: runEnv, redact, onOutput: keepTail });
+          setupOutcome = await runCommand(input.setup, cwd, logStream, runId, setupContext);
         }
         // Dependency install failing is an environment problem, not a test result.
         if (!(await settleStage('installing', setupOutcome, 'infra', 'dependency_install_failed'))) return;
@@ -1637,6 +1748,28 @@ export async function resyncExecutionRun(id: string): Promise<{ run: IExecutionR
  * nowhere: there is no run to log it to, and a failure here must not stop
  * the hub from starting.
  */
+/**
+ * Whether the runner's package loads from this checkout's node_modules, in a
+ * separate Node process (the project's code never runs inside the hub).
+ * Exported for testing.
+ */
+export async function runnerLoads(repoDir: string, pkg: string): Promise<boolean> {
+  const proc = supervisor.run({
+    command: process.execPath,
+    args: ['-e', `require(${JSON.stringify(pkg)})`],
+    cwd: repoDir,
+    // Only what Node itself needs to start (it aborts on Windows without the
+    // system and temp directories); none of the hub's own settings.
+    env: Object.fromEntries(
+      ['PATH', 'Path', 'SystemRoot', 'SystemDrive', 'windir', 'TEMP', 'TMP', 'HOME', 'USERPROFILE']
+        .filter((k) => process.env[k] !== undefined)
+        .map((k) => [k, process.env[k]]),
+    ),
+    timeoutMs: 60_000,
+  });
+  return isSuccess(await proc.result);
+}
+
 export async function cleanupSharedReposAtBoot(): Promise<number> {
   return cleanupSharedRepos(async (cmd, cwd) => {
     const proc = supervisor.run({ command: cmd.command, args: cmd.args, cwd, timeoutMs: 60_000 });

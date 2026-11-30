@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button, Card, CardBody } from 'react-design-kit';
 import { api } from '@/services/api';
+import { formatRelative } from 'ts-format-utils';
 import styles from './AgentReleasesPanel.module.css';
 
 interface AgentRelease {
@@ -14,7 +15,8 @@ interface AgentRelease {
 interface AgentReleases {
   releases: AgentRelease[];
   desired: string | null;
-  hosts: Array<{ machineId: string; hostname: string; agentVersion: string }>;
+  /** `versionHistory`: the host's last few agent versions, newest first (absent on older hubs). */
+  hosts: Array<{ machineId: string; hostname: string; agentVersion: string; versionHistory?: Array<{ version: string; at: string }> }>;
 }
 
 function useAgentReleases() {
@@ -98,6 +100,7 @@ export function AgentReleasesPanel({ isAdmin }: { isAdmin: boolean }) {
                 <th scope="col">Host</th>
                 <th scope="col">Agent</th>
                 <th scope="col">State</th>
+                <th scope="col">Deployed</th>
               </tr>
             </thead>
             <tbody>
@@ -106,6 +109,10 @@ export function AgentReleasesPanel({ isAdmin }: { isAdmin: boolean }) {
                   <td>{h.hostname}</td>
                   <td className={styles.mono}>{h.agentVersion}</td>
                   <td>{!data.desired ? '—' : h.agentVersion === data.desired ? 'on rollout' : 'updating or held back'}</td>
+                  <td className={styles.mono} title={h.versionHistory?.map((v) => `${v.version} since ${new Date(v.at).toLocaleString()}`).join('\n')}>
+                    {h.versionHistory?.[0] ? formatRelative(h.versionHistory[0].at) : '—'}
+                    {h.versionHistory?.[1] ? ` · was ${h.versionHistory[1].version}` : ''}
+                  </td>
                 </tr>
               ))}
             </tbody>

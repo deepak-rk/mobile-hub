@@ -108,6 +108,11 @@ The reviews were *right* about everything I could verify that wasn't stale — i
 | Agent install, self-update, rollback, service | **DONE 2026-11-30** | ✅ `scripts/pack-agent.mjs`, `agent/release-install.ts`, `agent/agent-launcher.ts`, `agent/self-update.ts`, `modules/agent-releases/`, Hosts → Agent releases |
 | iOS discovery + install (simulator and physical) | **BUILT 2026-11-30** | ✅ unit-tested, needs a Mac to verify: `agent/sources/ios-discovery.ts`, `agent/ios-installer.ts`, iOS branch in `agent/uninstaller.ts` |
 | Fleet toolchain table | **DONE 2026-11-30** | ✅ `features/hosts/components/ToolchainTable.tsx`, drift from the fleet majority marked |
+| Install hardening (timeouts, load check, cache seed) | **DONE 2026-11-30** | ✅ `installEnvironment`, `runnerLoads`, `nearestCacheEntry` in `execution.service.ts` |
+| Analytics CSV export | **DONE 2026-11-30** | ✅ `modules/analytics/analytics-export.ts`, `AnalyticsExport.tsx` |
+| Devices grouped by state + state guide | **DONE 2026-11-30** | ✅ `features/devices/lib/stateGuide.ts` |
+| Live log tail per running run | **DONE 2026-11-30** | ✅ `execution/log-tail.ts`, `components/LogTail.tsx` |
+| Agent deploy records | **DONE 2026-11-30** | ✅ `Host.versionHistory`, `recordVersionChange` |
 | Per-device independent status/errors | **DONE** | ✅ embedded `targets[]` |
 | Install takes no device lock | **DROP** (deliberate) | ✅ Recorded decision. Compensated by `activeInstall` on the device card. |
 | Install-in-progress visible on the device | **DONE** — abandoned-target gap fixed 2026-09-23 | ✅ `activeInstall` derived per request + badge. But a target the agent started and then died on was never cleaned up by anyone: the agent re-reads only `queued`, so one left at `transferring` was never retried *and* never failed, leaving the device showing "Installing" indefinitely while the stale-host sweep simultaneously marked it offline. Now failed by `markStaleHostsOffline` (which already released that host's locks) rather than at hub startup — these targets are agent-owned, so a hub restart leaves them legitimately running and failing them would invite a duplicate install. `queued` deliberately excluded: the returning agent resumes those normally. 4 new tests. See `docs/LESSONS.md` 2026-09-23. |

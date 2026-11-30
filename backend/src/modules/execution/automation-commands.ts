@@ -116,6 +116,15 @@ function selectorArgsFor(suite: string): string[] {
   }
 }
 
+/**
+ * The package a known runner is started from: what the cache load check
+ * imports to prove a restored node_modules works on this host. Null for a
+ * runner this module does not know (nothing to check against).
+ */
+export function runnerModule(runner: string): string | null {
+  return runner === 'wdio' ? '@wdio/cli' : null;
+}
+
 function isKnownRunner(runner: string): boolean {
   return (KNOWN_RUNNERS as readonly string[]).includes(runner);
 }

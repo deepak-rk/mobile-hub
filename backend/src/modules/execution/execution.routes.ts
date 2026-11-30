@@ -1,4 +1,5 @@
 import * as fs from 'fs';
+import { tailLines } from './log-tail';
 import * as path from 'path';
 import { FastifyPluginAsync, FastifyRequest } from 'fastify';
 import fastifyStatic from '@fastify/static';
@@ -465,6 +466,11 @@ export const executionRoutes: FastifyPluginAsync = async (app) => {
     // with Content-Disposition rather than client-side from the fetched text:
     // a run log is unbounded, and building a Blob from it would hold the whole
     // file in the tab's memory just to save it. Streaming costs nothing.
+    // `?tail=N` (1-50): just the last N lines as JSON, for the live tail
+    // under each running run in the list; reads at most 64 KB of the file.
+    const tail = z.coerce.number().int().min(1).max(50).optional().safeParse((req.query as { tail?: unknown }).tail);
+    if (!tail.success) throw new ValidationError('tail must be a whole number from 1 to 50');
+    if (tail.data) return { lines: tailLines(run.logPath, tail.data).map((l) => l.slice(0, 500)) };
     const { download } = req.query as { download?: string };
     // Chained rather than called for its side effect: `reply.header()` returns
     // the reply, which lint reads as a floating promise when discarded.

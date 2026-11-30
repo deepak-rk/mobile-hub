@@ -59,6 +59,8 @@ export interface IHost extends Document {
   idConflict: { at: Date; hostname: string | null } | null;
   /** What the host can drive, by name and version (`agent/toolchain.ts`); null until an agent reports one. */
   toolchain: HostToolchain | null;
+  /** Agent versions this host has run, newest first, capped: when each one first called in. The deploy record. */
+  versionHistory: Array<{ version: string; at: Date }>;
   lastHeartbeatAt: Date;
   createdAt: Date;
   updatedAt: Date;
@@ -98,6 +100,10 @@ const hostSchema = new Schema<IHost>(
         memFreeBytes: { type: Number, default: null },
       },
       default: null,
+    },
+    versionHistory: {
+      type: [new Schema({ version: String, at: Date }, { _id: false })],
+      default: [],
     },
     lastHeartbeatAt: { type: Date, default: Date.now },
   },

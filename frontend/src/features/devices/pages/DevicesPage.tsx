@@ -31,6 +31,7 @@ import { FilterChips } from '../components/FilterChips';
 import { useDeviceFilters } from '../hooks/useDeviceFilters';
 import { MULTI_VIEW_MAX } from '../hooks/useMultiViewSelection';
 import { isOfflineStatus } from '../lib/deviceCounts';
+import { groupByState, STATE_GUIDE } from '../lib/stateGuide';
 import { displayModel } from '../lib/deviceLabels';
 import { deviceHref, deviceKey } from '../lib/deviceKey';
 import type { Device } from '../types';
@@ -465,17 +466,27 @@ export function DevicesPage() {
         ) : null}
         {view === 'table' ? null : liveDevices.length > 0 ? (
           <div data-tour="device-card">
-            <Grid>
-              {liveDevices.map((device) => (
-                <DeviceCard
-                  key={device._id}
-                  device={device}
-                  selected={selected.includes(deviceKey(device))}
-                  overview={overviewByKey.get(deviceKey(device))}
-                  {...cardProps}
-                />
-              ))}
-            </Grid>
+            {groupByState(liveDevices).map((group) => (
+              <section key={group.state} className={styles.stateSection} aria-label={`${group.label} devices`}>
+                <h2 className={styles.stateHead}>
+                  <span className={styles.stateLabel}>
+                    {group.label} · {group.devices.length}
+                  </span>
+                  <span className={styles.stateAction}>{group.action}</span>
+                </h2>
+                <Grid>
+                  {group.devices.map((device) => (
+                    <DeviceCard
+                      key={device._id}
+                      device={device}
+                      selected={selected.includes(deviceKey(device))}
+                      overview={overviewByKey.get(deviceKey(device))}
+                      {...cardProps}
+                    />
+                  ))}
+                </Grid>
+              </section>
+            ))}
           </div>
         ) : offlineDevices.length > 0 ? (
           <p className={styles.allOfflineNote}>
@@ -488,6 +499,9 @@ export function DevicesPage() {
             <summary className={styles.offlineSummary}>
               <icons.offline size={iconSize.control} aria-hidden="true" />
               {offlineDevices.length} offline device{offlineDevices.length === 1 ? '' : 's'}
+              <span className={styles.stateAction}>
+                {STATE_GUIDE.find((g) => g.state === 'offline')?.action}
+              </span>
             </summary>
             <Grid className={styles.offlineGrid}>
               {offlineDevices.map((device) => (

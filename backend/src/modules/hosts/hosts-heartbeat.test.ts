@@ -2,7 +2,7 @@ import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest';
 import mongoose from 'mongoose';
 import { testMongoUri } from '../../common/test-mongo';
 import { Host } from './host.model';
-import { upsertHeartbeat } from './hosts.service';
+import { upsertHeartbeat, VERSION_HISTORY_MAX } from './hosts.service';
 import { HeartbeatMinute, getHeartbeatHistory, recordHeartbeatMinute } from './heartbeat-history';
 
 /** Against a real MongoDB (MONGO_TEST_URI); skipped without one. CI runs it. */
@@ -101,5 +101,18 @@ describe.runIf(Boolean(uri))('heartbeat metrics and protocol version (MongoDB)',
     await upsertHeartbeat({ ...base });
     const rows = await HeartbeatMinute.find({ machineId: 'h1' }).lean();
     expect(rows.reduce((a, r) => a + r.count, 0)).toBe(2);
+  });
+
+  it('keeps a deploy record: one entry per agent version change, newest first, capped', async () => {
+    await upsertHeartbeat({ ...base, agentVersion: '1' });
+    await upsertHeartbeat({ ...base, agentVersion: '1' });
+    await upsertHeartbeat({ ...base, agentVersion: '2' });
+    await upsertHeartbeat({ ...base, agentVersion: '2' });
+    let host = await Host.findOne({ machineId: 'h1' }).lean();
+    expect(host?.versionHistory.map((v) => v.version)).toEqual(['2', '1']);
+    for (let i = 3; i < VERSION_HISTORY_MAX + 5; i++) await upsertHeartbeat({ ...base, agentVersion: String(i) });
+    host = await Host.findOne({ machineId: 'h1' }).lean();
+    expect(host?.versionHistory).toHaveLength(VERSION_HISTORY_MAX);
+    expect(host?.versionHistory[0].version).toBe(String(VERSION_HISTORY_MAX + 4));
   });
 });

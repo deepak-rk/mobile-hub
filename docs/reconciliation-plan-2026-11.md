@@ -167,7 +167,7 @@ Items that apply here but were in neither this plan nor the code. Ordered by ris
 
 **Execution**
 6. npm install: one ETARGET retry (**done 2026-11-29**: once, only for ETARGET / "No matching version found", logged), fetch timeouts; load check that invalidates a bad cache entry; seed from the nearest complete entry on a miss.
-7. Shared (server-side) execution presets — per-browser presets exist; test impact from git diff; CSV export; artifacts zip; KPI gauges. **Artifacts zip done 2026-11-30** (`GET /:id/artifacts.zip`, streamed, no new dependency). **Shared presets done 2026-11-30** (`/api/presets`, keyed by name; browser presets uploaded once, kept locally if that fails). **CSV export done 2026-11-29** (`GET /api/execution/export.csv`, list filters, formula-safe cells; History tab link).
+7. Shared (server-side) execution presets — per-browser presets exist; test impact from git diff; CSV export; artifacts zip; KPI gauges. **Artifacts zip done 2026-11-30** (`GET /:id/artifacts.zip`, streamed, no new dependency). **Shared presets done 2026-11-30** (`/api/presets`, keyed by name; browser presets uploaded once, kept locally if that fails). **CSV export done 2026-11-29** (`GET /api/execution/export.csv`, list filters, formula-safe cells; History tab link). **Analytics CSV done 2026-11-30** (`GET /api/analytics/export.csv?report=`).
 
 **Devices / fleet**
 8. Stream concurrency cap and staggered capture starts. **Done 2026-11-29:** the per-host cap already existed (`ANDROID_STREAM_CAP`, iOS simulator cap 8); capture starts on one host are now spaced by `STREAM_START_STAGGER_MS` (default 750), in request order, and a second viewer arriving during the wait joins the same capture.
@@ -224,6 +224,8 @@ Three of these are features with no equivalent anywhere in this plan or in `docs
 16. **A persistent fleet-health indicator in the header** (`12/12 agents stale`) alongside the environment badge. We have the activity module; we do not have an always-visible "is the lab healthy" signal.
 17. **Short run ids as the primary handle** (`84185`) with the full id available but not shown.
 18. **Code-version and toolchain-version tables with a "sync all" action.** **Done 2026-11-30**: code versions in Hosts → Agent releases (sync all); toolchain versions in Hosts → Fleet toolchain (drift from the fleet majority marked; no sync, the hub cannot install SDKs). This is the UI for the agent self-update / deploy gap already recorded in §9 items 11 and in the accountability page as `Agent self-update`, `Tarball installer`, `deploy-requests`. Worth noting the reference has the *screen* and not the mechanism either — both tables render "no agents have reported version info yet".
+
+**Done 2026-11-30:** item 9 is met by the readout row (`docs/ui/direction-plan.md` replaces hero tiles with it); items 10 and 11 (Devices grouped by state, each with the action it implies); item 13 (log tail under each started run).
 
 **Done 2026-11-29:** items 3 (run-health strip), 4 (installed builds on the card; both from one `GET /api/devices/overview`), 5 (result bar + failure reason), 6 (`source` on every new run: manual / schedule / rerun) and 17 (short run ids).
 

@@ -360,3 +360,9 @@ The first live test of the agent launcher ended with the launcher force-killed a
 
 **Rule:** run `prettier --write` on the files you created or changed, by name, never on a directory; check `git status` for files you did not mean to touch before staging.
 
+## 2026-11-30 — A minimal child environment that Node cannot start in
+
+The cache load check first ran `node -e` with only PATH and SystemRoot, to keep the hub's settings away from project code. On Windows Node aborted (exit 134) before running anything, so every load check would have failed and dropped every good cache entry. The unit test with a real package caught it.
+
+**Rule:** a deliberately minimal environment for a spawned process still needs what the runtime itself needs to start (on Windows: SystemRoot, SystemDrive, windir, TEMP/TMP, USERPROFILE). Test the spawn for real, never only with a mocked runner.
+

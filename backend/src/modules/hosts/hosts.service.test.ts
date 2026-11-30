@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, afterEach } from 'vitest';
+import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import { Host } from './host.model';
 import { Device } from '../devices/device.model';
 import { InstallRun } from '../device-installs/install-run.model';
@@ -43,6 +43,11 @@ afterEach(() => {
 });
 
 describe('upsertHeartbeat', () => {
+  // The deploy record's conditional update (no database in these tests).
+  beforeEach(() => {
+    vi.spyOn(Host, 'updateOne').mockResolvedValue({} as never);
+  });
+
   const baseData = {
     machineId: 'host-1',
     hostname: 'host-1.local',

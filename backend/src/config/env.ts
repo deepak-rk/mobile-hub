@@ -67,6 +67,10 @@ const envSchema = z.object({
   // run never ended. 120 matches what a production farm in this domain
   // settled on; a long nightly regression may need it raised.
   EXECUTION_MAX_RUN_MINUTES: z.coerce.number().int().positive().default(120),
+  // The dependency install step is killed past this (an npm install hung on
+  // a dead registry connection otherwise holds the device until the whole
+  // run cap). A cold install of a large suite takes a few minutes.
+  EXECUTION_INSTALL_TIMEOUT_MINUTES: z.coerce.number().int().positive().default(10),
   // How many runs may install dependencies at once on this hub. Each npm
   // install peaks at 1.5-3 GB RSS; a reference farm ran out of memory with
   // several in parallel and settled on 3. Runs past the limit wait in the

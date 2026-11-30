@@ -50,6 +50,7 @@ export async function upsertHeartbeat(data: {
     { upsert: true, new: true, setDefaultsOnInsert: true },
   );
   await recordHeartbeatMinute(data.machineId, now);
+  await recordVersionChange(data.machineId, data.agentVersion, now);
   if (host.idConflict && now.getTime() - host.idConflict.at.getTime() > ID_CONFLICT_SHOWN_MS) {
     await Host.updateOne({ _id: host._id }, { idConflict: null });
     host.idConflict = null;
@@ -58,6 +59,21 @@ export async function upsertHeartbeat(data: {
 }
 
 const ID_CONFLICT_SHOWN_MS = 5 * 60_000;
+
+/** How many agent versions a host's deploy record keeps. */
+export const VERSION_HISTORY_MAX = 20;
+
+/**
+ * Adds a version to the host's deploy record when it differs from the newest
+ * one there. One conditional update: it matches only on a change (or a host
+ * with no record yet), so a steady heartbeat writes nothing. Exported for testing.
+ */
+export async function recordVersionChange(machineId: string, version: string, at: Date): Promise<void> {
+  await Host.updateOne(
+    { machineId, 'versionHistory.0.version': { $ne: version } },
+    { $push: { versionHistory: { $each: [{ version, at }], $position: 0, $slice: VERSION_HISTORY_MAX } } },
+  );
+}
 
 /** A second machine calling in under a machine id that another live machine is using. 409 with a message the agent prints. */
 export class MachineIdConflictError extends ConflictError {

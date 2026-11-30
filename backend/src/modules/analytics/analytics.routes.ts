@@ -10,6 +10,7 @@ import {
   queryAggregates,
 } from './analytics.service';
 import { ValidationError } from '../../common/errors/app-error';
+import { analyticsToCsv, EXPORT_COLUMNS, ExportReport } from './analytics-export';
 
 const listQuery = z.object({
   project: z.string().optional(),
@@ -89,6 +90,35 @@ export const analyticsRoutes: FastifyPluginAsync = async (app) => {
       throw new ValidationError(query.error.message);
     }
     return computeTestCaseFlakiness(query.data);
+  });
+
+  /**
+   * Any analytics table as CSV: `report` picks it (trends, failures, devices,
+   * config, tests), the rest of the query is that table's own filters.
+   */
+  app.get('/export.csv', async (req, reply) => {
+    const report = z.enum(Object.keys(EXPORT_COLUMNS) as [ExportReport, ...ExportReport[]]).safeParse((req.query as { report?: unknown }).report);
+    if (!report.success) throw new ValidationError(`report must be one of: ${Object.keys(EXPORT_COLUMNS).join(', ')}`);
+    const parse = <T>(schema: z.ZodType<T>): T => {
+      const q = schema.safeParse(req.query);
+      if (!q.success) throw new ValidationError(q.error.message);
+      return q.data;
+    };
+    const rows: readonly object[] =
+      report.data === 'trends'
+        ? await queryAggregates(parse(listQuery))
+        : report.data === 'failures'
+          ? (await computeFailureReasons(parse(failureReasonsQuery))).reasons
+          : report.data === 'devices'
+            ? await computeDeviceUtilisation(parse(windowQuery))
+            : report.data === 'config'
+              ? await computeFlakinessByConfigTuple(parse(windowQuery))
+              : await computeTestCaseFlakiness(parse(windowQuery));
+    const day = new Date().toISOString().slice(0, 10);
+    return reply
+      .header('Content-Type', 'text/csv; charset=utf-8')
+      .header('Content-Disposition', `attachment; filename="analytics-${report.data}-${day}.csv"`)
+      .send(analyticsToCsv(report.data, rows));
   });
 
   app.post('/recompute', { preHandler: app.requireRole('operator', 'admin') }, async (req) => {
