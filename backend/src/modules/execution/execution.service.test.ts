@@ -540,7 +540,8 @@ describe('triggerExecutionRun', () => {
     await released;
 
     expect(doc.status).toBe('cancelled');
-  });
+    // Spawning a real process can take seconds on a loaded runner.
+  }, 30_000);
 });
 
 describe('resyncExecutionRun', () => {
@@ -887,7 +888,8 @@ describe('cancelExecutionRun', () => {
     await released;
 
     expect(doc.status).toBe('cancelled'); // reached through the kill + orchestration, not a blind write
-  });
+    // Spawning a real process can take seconds on a loaded runner.
+  }, 30_000);
 
   it('cancels an orphan no process here is executing — previously this silently did nothing', async () => {
     const orphan = fakeRunDoc({ status: 'running' });

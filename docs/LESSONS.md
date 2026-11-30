@@ -332,3 +332,5 @@ That fix then broke the one existing test that exercised it for real (`config.se
 
 **Rule:** a parameter whose default reads the environment takes `null` for "none", never `undefined`, and tests pass `null`. After a batch of pushes, check the CI result of each commit, not only the newest: superseded runs are cancelled and can hide a failure behind them.
 
+**Follow-up (2026-11-30):** two of my own new tests then failed in the MongoDB CI job, which runs the whole suite at once: a `vi.waitFor` given 10 s inside a test that times out at 5 s, and a lower bound on a measured gap that the measurement point (after the slot, not at it) can undercut. A wait inside a test must fit the test's own timeout, and a bound must hold for where the time is actually measured.
+
