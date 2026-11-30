@@ -78,7 +78,10 @@ function HealthLine({ health }: { health: Device['health'] }) {
   const s = healthSummary(health);
   if (!s || (s.parts.length === 0 && s.warnings.length === 0)) return null;
   return (
-    <div className={styles.health} title={health ? `Reported ${formatRelative(health.collectedAt)}` : undefined}>
+    <div
+      className={styles.health}
+      title={health ? `Reported ${formatRelative(health.collectedAt)}` : undefined}
+    >
       {s.warnings.map((w) => (
         <span key={w} className={styles.healthWarn}>
           {w}
@@ -165,7 +168,10 @@ export function DeviceCard({
       <LockLine device={device} />
 
       {overview?.installed?.length ? (
-        <div className={styles.installed} title={overview.installed.map((b) => `${b.project} ${b.version ?? ''}`.trim()).join(', ')}>
+        <div
+          className={styles.installed}
+          title={overview.installed.map((b) => `${b.project} ${b.version ?? ''}`.trim()).join(', ')}
+        >
           <icons.build size={iconSize.dense} aria-hidden="true" />
           {overview.installed
             .slice(0, 2)
@@ -177,8 +183,14 @@ export function DeviceCard({
       <RunHealthStrip runs={overview?.runHealth ?? []} />
       <HealthLine health={device.health ?? null} />
       {device.appiumHealth ? (
-        <div className={styles.appium} title={`Checked ${formatRelative(device.appiumHealth.checkedAt)}`}>
-          Appium {device.appiumHealth.ok ? `ok · ${device.appiumHealth.latencyMs ?? '?'} ms` : 'not answering'}
+        <div
+          className={styles.appium}
+          title={`Checked ${formatRelative(device.appiumHealth.checkedAt)}`}
+        >
+          Appium{' '}
+          {device.appiumHealth.ok
+            ? `ok · ${device.appiumHealth.latencyMs ?? '?'} ms`
+            : 'not answering'}
         </div>
       ) : null}
 
@@ -224,7 +236,9 @@ export function DeviceCard({
 
   return (
     <Card className={selected ? styles.cardSelected : undefined}>
-      <label className={`${styles.selectLabel} ${disabled ? styles.selectLabelDisabled : ''}`}>{body}</label>
+      <label className={`${styles.selectLabel} ${disabled ? styles.selectLabelDisabled : ''}`}>
+        {body}
+      </label>
     </Card>
   );
 }
@@ -232,7 +246,13 @@ export function DeviceCard({
 export function DevicesPage() {
   const navigate = useNavigate();
   const { status, setStatus, platform, setPlatform } = useDeviceFilters();
-  const { data: devices, isPending, error, refetch, dataUpdatedAt } = useDevices({ status, platform });
+  const {
+    data: devices,
+    isPending,
+    error,
+    refetch,
+    dataUpdatedAt,
+  } = useDevices({ status, platform });
   const filtered = status !== 'all' || platform !== 'all';
   // Chip counts come from the *unfiltered* inventory: counting the
   // server-filtered list made every other chip read 0 (status=idle showed
@@ -240,11 +260,17 @@ export function DevicesPage() {
   // list, so with no filter active this is one request, not two.
   const { data: allDevices } = useDevices();
   const { data: overviewList } = useDeviceOverview();
-  const overviewByKey = new Map((overviewList ?? []).map((o) => [deviceKey({ machineId: o.machineId, udid: o.udid }), o]));
+  const overviewByKey = new Map(
+    (overviewList ?? []).map((o) => [deviceKey({ machineId: o.machineId, udid: o.udid }), o]),
+  );
   const [view, setView] = useViewPreference('devices');
   const { data: hosts } = useHosts();
   // Hosts whose agent went quiet: their devices are flagged in the table.
-  const staleHosts = new Set((Array.isArray(hosts) ? hosts : []).filter((h) => h.status !== 'online').map((h) => h.machineId));
+  const staleHosts = new Set(
+    (Array.isArray(hosts) ? hosts : [])
+      .filter((h) => h.status !== 'online')
+      .map((h) => h.machineId),
+  );
 
   // Selection lives here rather than in the URL: the multi-view *page* owns
   // the `udids` param, and mirroring it while still picking would leave two
@@ -272,8 +298,12 @@ export function DevicesPage() {
   // devices specifically — collapsing the very thing they filtered for would
   // hide it behind a disclosure they'd have to open right back up.
   const splitOffline = status !== 'offline' && status !== 'unreachable';
-  const liveDevices = splitOffline ? (devices ?? []).filter((d) => !isOfflineStatus(d.status)) : (devices ?? []);
-  const offlineDevices = splitOffline ? (devices ?? []).filter((d) => isOfflineStatus(d.status)) : [];
+  const liveDevices = splitOffline
+    ? (devices ?? []).filter((d) => !isOfflineStatus(d.status))
+    : (devices ?? []);
+  const offlineDevices = splitOffline
+    ? (devices ?? []).filter((d) => isOfflineStatus(d.status))
+    : [];
 
   const cardProps = {
     selectable: picking,
@@ -289,10 +319,29 @@ export function DevicesPage() {
         actions={
           <Readout
             items={[
-              { value: allDevices ? allDevices.filter((d) => !isOfflineStatus(d.status)).length : null, of: allDevices ? `/${allDevices.length}` : undefined, label: 'reachable' },
-              { value: allDevices ? allDevices.filter((d) => d.status === 'idle').length : null, label: 'idle', tone: 'ok' },
-              { value: allDevices ? allDevices.filter((d) => d.status === 'in-use').length : null, label: 'in use', tone: 'hot' },
-              { value: allDevices ? allDevices.filter((d) => isOfflineStatus(d.status)).length : null, label: 'offline' },
+              {
+                value: allDevices
+                  ? allDevices.filter((d) => !isOfflineStatus(d.status)).length
+                  : null,
+                of: allDevices ? `/${allDevices.length}` : undefined,
+                label: 'reachable',
+              },
+              {
+                value: allDevices ? allDevices.filter((d) => d.status === 'idle').length : null,
+                label: 'idle',
+                tone: 'ok',
+              },
+              {
+                value: allDevices ? allDevices.filter((d) => d.status === 'in-use').length : null,
+                label: 'in use',
+                tone: 'hot',
+              },
+              {
+                value: allDevices
+                  ? allDevices.filter((d) => isOfflineStatus(d.status)).length
+                  : null,
+                label: 'offline',
+              },
             ]}
           />
         }
@@ -315,7 +364,9 @@ export function DevicesPage() {
           <span />
         )}
         <div className={styles.toolbarRight}>
-          <ViewToggle mode={view} onChange={setView} label="Device view" />
+          <span data-tour="device-view">
+            <ViewToggle mode={view} onChange={setView} label="Device view" />
+          </span>
           <DeviceFilterBar
             status={status}
             onStatusChange={setStatus}
@@ -338,14 +389,21 @@ export function DevicesPage() {
       {picking ? (
         <div className={styles.pickBar} role="status">
           <span className={styles.pickHint}>
-            Select {MULTI_VIEW_MIN}–{MULTI_VIEW_MAX} online devices · {selected.length}/{MULTI_VIEW_MAX} selected
+            Select {MULTI_VIEW_MIN}–{MULTI_VIEW_MAX} online devices · {selected.length}/
+            {MULTI_VIEW_MAX} selected
           </span>
           <Button
             size="sm"
             disabled={selected.length < MULTI_VIEW_MIN}
-            onClick={() => navigate(`/devices/multi-view?${new URLSearchParams({ udids: selected.join(',') }).toString()}`)}
+            onClick={() =>
+              navigate(
+                `/devices/multi-view?${new URLSearchParams({ udids: selected.join(',') }).toString()}`,
+              )
+            }
             title={
-              selected.length < MULTI_VIEW_MIN ? `Pick at least ${MULTI_VIEW_MIN} devices to compare` : undefined
+              selected.length < MULTI_VIEW_MIN
+                ? `Pick at least ${MULTI_VIEW_MIN} devices to compare`
+                : undefined
             }
           >
             View {selected.length} device{selected.length === 1 ? '' : 's'}
@@ -355,8 +413,9 @@ export function DevicesPage() {
 
       {devices && error ? (
         <p className={styles.staleNote} role="status">
-          {isUnreachable(error) ? "Can't reach the hub" : 'Could not refresh'}; showing the list from{' '}
-          {formatRelative(new Date(dataUpdatedAt).toISOString())}. Trying again every few seconds.
+          {isUnreachable(error) ? "Can't reach the hub" : 'Could not refresh'}; showing the list
+          from {formatRelative(new Date(dataUpdatedAt).toISOString())}. Trying again every few
+          seconds.
         </p>
       ) : null}
 
@@ -397,23 +456,31 @@ export function DevicesPage() {
             devices={devices}
             overviewByKey={overviewByKey}
             staleHosts={staleHosts}
-            selection={picking ? { selected, full: selected.length >= MULTI_VIEW_MAX, onToggle: toggle } : undefined}
+            selection={
+              picking
+                ? { selected, full: selected.length >= MULTI_VIEW_MAX, onToggle: toggle }
+                : undefined
+            }
           />
         ) : null}
         {view === 'table' ? null : liveDevices.length > 0 ? (
-          <Grid>
-            {liveDevices.map((device) => (
-              <DeviceCard
-                key={device._id}
-                device={device}
-                selected={selected.includes(deviceKey(device))}
-                overview={overviewByKey.get(deviceKey(device))}
-                {...cardProps}
-              />
-            ))}
-          </Grid>
+          <div data-tour="device-card">
+            <Grid>
+              {liveDevices.map((device) => (
+                <DeviceCard
+                  key={device._id}
+                  device={device}
+                  selected={selected.includes(deviceKey(device))}
+                  overview={overviewByKey.get(deviceKey(device))}
+                  {...cardProps}
+                />
+              ))}
+            </Grid>
+          </div>
         ) : offlineDevices.length > 0 ? (
-          <p className={styles.allOfflineNote}>No online devices right now — see offline devices below.</p>
+          <p className={styles.allOfflineNote}>
+            No online devices right now — see offline devices below.
+          </p>
         ) : null}
 
         {view !== 'table' && offlineDevices.length > 0 ? (

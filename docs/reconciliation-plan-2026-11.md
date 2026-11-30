@@ -199,7 +199,7 @@ Three of these are features with no equivalent anywhere in this plan or in `docs
 | # | What the reference has | Why it matters here | Where it lands |
 |---|---|---|---|
 | 1 | **A "cinema" tab on run detail** — a fourth tab beside Overview / Scenarios / Log, replaying a run visually | We built failure evidence (one screenshot of the failing step, §4 Phase 3). Cinema is the larger idea: the run as a sequence. Our shared-capture streaming already produces frames; nothing retains them per run | **Done 2026-11-30**: frames every 5 s during the run (cap 120, Android), stored with the run; Cinema panel |
-| 2 | **In-product guided tours recorded from the real app** — a step list with per-step durations, step tooltips over live UI, keyboard stepping, a notes toggle | This is how the farm onboards. For an open-source tool whose adoption depends on a stranger understanding it in five minutes, it is arguably a headline feature, not a nicety | New — no phase; raise as a product decision |
+| 2 | **In-product guided tours recorded from the real app** — a step list with per-step durations, step tooltips over live UI, keyboard stepping, a notes toggle | This is how the farm onboards. For an open-source tool whose adoption depends on a stranger understanding it in five minutes, it is arguably a headline feature, not a nicety | **Done 2026-11-30** (owner: yes): getting-started tour over the live UI, keyboard, notes, seen-once (`features/tour/`) |
 | 3 | **Per-device run-health strip** — the last N run outcomes as dots on the device card | We store every run with its device. We have never surfaced "is this device flaky" at the point where someone picks a device. One query, large payoff | New — small, Phase 2/3 |
 
 ### 10.2 Data we already hold and do not show

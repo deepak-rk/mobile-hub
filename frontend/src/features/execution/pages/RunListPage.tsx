@@ -106,15 +106,17 @@ export function RunListPage() {
         }
       />
 
-      <PipelineTabs
-        active={tab}
-        onChange={changeTab}
-        currentCount={currentRuns.length}
-        historyCount={historyRuns.length}
-      />
+      <div data-tour="execution-tabs">
+        <PipelineTabs
+          active={tab}
+          onChange={changeTab}
+          currentCount={currentRuns.length}
+          historyCount={historyRuns.length}
+        />
+      </div>
 
       {tab === 'trigger' ? (
-        <div className={styles.triggerLayout}>
+        <div className={styles.triggerLayout} data-tour="trigger-form">
           <TriggerRunForm />
           <QueryBoundary isPending={isPending} error={error} onRetry={() => void refetch()} skeletonCount={1}>
             <CurrentRunPanel latestCurrentRun={currentRuns[0] ?? null} recentHistory={historyRuns.slice(0, 5)} />
@@ -226,7 +228,9 @@ export function RunListPage() {
               )
             }
           >
-            <RunTable runs={visibleRuns} selection={selection} />
+            <div data-tour="run-history">
+              <RunTable runs={visibleRuns} selection={selection} />
+            </div>
           </QueryBoundary>
         </>
       )}

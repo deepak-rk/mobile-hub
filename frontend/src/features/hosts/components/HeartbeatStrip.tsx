@@ -12,7 +12,7 @@ export function HeartbeatStrip({ history }: { history: number[] | undefined }) {
   const missed = cells.filter((c) => c === 'none').length;
   const label = missed === 0 ? 'Heartbeats every minute for the last hour' : `${missed} of the last ${history.length} minutes had no heartbeat`;
   return (
-    <div className={styles.wrap}>
+    <div className={styles.wrap} data-tour="host-heartbeat">
       <div className={styles.strip} role="img" aria-label={label} title={label}>
         {cells.map((c, i) => (
           <span key={i} className={styles[c]} />
