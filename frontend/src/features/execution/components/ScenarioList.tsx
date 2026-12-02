@@ -124,9 +124,17 @@ function Scenario({ s, url }: { s: ScenarioDetail; url: (f: string) => string })
           </span>
         ))}
         {s.retries > 0 ? <span className={styles.tag}>retried {s.retries}×</span> : null}
+        {s.mergedExamples > 1 ? <span className={styles.tag}>{s.mergedExamples} example rows merged</span> : null}
         <span className={styles.duration}>{ms(s.durationMs)}</span>
       </summary>
       <div className={styles.body}>
+        {s.mergedExamples > 1 ? (
+          <p className={styles.note} role="note">
+            This Scenario Outline ran {s.mergedExamples} example rows under one name, so they count as one test and only
+            the last row is shown. Put a &lt;placeholder&gt; from the Examples table in the scenario name to report each row
+            separately.
+          </p>
+        ) : null}
         {s.description ? <p className={styles.description}>{s.description}</p> : null}
         {s.parameters.length > 0 ? (
           <div className={styles.params}>

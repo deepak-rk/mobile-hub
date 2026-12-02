@@ -25,6 +25,7 @@ const scenarios = [
     ],
     images: [],
     retries: 0,
+    mergedExamples: 0,
   },
   {
     id: 'h2',
@@ -42,6 +43,7 @@ const scenarios = [
     ],
     images: [],
     retries: 1,
+    mergedExamples: 3,
   },
 ];
 
@@ -60,6 +62,9 @@ describe('ScenarioList', () => {
     expect(failed.open).toBe(true);
     expect(passed.open).toBe(false);
     expect(within(failed).getByText('retried 1×')).toBeInTheDocument();
+    expect(within(failed).getByText('3 example rows merged')).toBeInTheDocument();
+    expect(within(failed).getByText(/ran 3 example rows under one name/)).toBeInTheDocument();
+    expect(within(passed).queryByText(/example rows merged/)).toBeNull();
     expect(within(failed).getAllByText('Element not found').length).toBeGreaterThan(0);
     expect(within(failed).getByRole('img', { name: 'Screenshot from When I sign in' })).toHaveAttribute('src', '/att/0a1b-attachment.png');
     // Gherkin keyword set apart from the step text

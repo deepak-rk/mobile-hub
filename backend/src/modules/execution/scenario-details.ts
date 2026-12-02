@@ -36,6 +36,14 @@ export interface ScenarioDetail {
   images: string[];
   /** Earlier attempts of the same scenario in this run (the newest is shown). */
   retries: number;
+  /**
+   * Example rows of a Scenario Outline that the reporter merged into this one
+   * (0 when none). The reporter keys a scenario by its title; an outline whose
+   * name has no `<placeholder>` gives every row the same title, so Allure,
+   * the board and this list read the rows as retries of one test. Told apart
+   * here by their expanded step text, which differs per row and not per retry.
+   */
+  mergedExamples: number;
 }
 
 const MAX_FILES = 5000;
@@ -118,7 +126,33 @@ export function scenarioOf(raw: RawResult): ScenarioDetail {
     steps: (Array.isArray(raw.steps) ? raw.steps.slice(0, MAX_STEPS_PER_LEVEL) : []).map((s) => stepOf(s, 1)),
     images: imagesOf(raw),
     retries: 0,
+    mergedExamples: 0,
   };
+}
+
+const GHERKIN_STEP = /^(Given|When|Then|And|But)\s/;
+
+/** The Gherkin step texts of one attempt: what differs between example rows. */
+function stepSignature(s: ScenarioDetail): string[] {
+  return s.steps.map((st) => st.name).filter((n) => GHERKIN_STEP.test(n));
+}
+
+/** One is the start of the other: an attempt cut short by a failure is still the same row. */
+function sameRow(a: string[], b: string[]): boolean {
+  const n = Math.min(a.length, b.length);
+  for (let i = 0; i < n; i++) if (a[i] !== b[i]) return false;
+  return true;
+}
+
+/** How many distinct example rows a set of same-titled attempts covers. Exported for testing. */
+export function distinctRows(signatures: string[][]): number {
+  const rows: string[][] = [];
+  for (const sig of signatures) {
+    const match = rows.findIndex((r) => sameRow(r, sig));
+    if (match === -1) rows.push(sig);
+    else if (sig.length > rows[match].length) rows[match] = sig;
+  }
+  return rows.length;
 }
 
 /**
@@ -134,6 +168,7 @@ export function readScenarioDetails(resultsDir: string): ScenarioDetail[] {
     return [];
   }
   const byId = new Map<string, ScenarioDetail>();
+  const signatures = new Map<string, string[][]>();
   for (const f of files) {
     let raw: RawResult;
     try {
@@ -143,6 +178,7 @@ export function readScenarioDetails(resultsDir: string): ScenarioDetail[] {
     }
     if (!raw || typeof raw !== 'object') continue;
     const s = scenarioOf(raw);
+    signatures.set(s.id, [...(signatures.get(s.id) ?? []), stepSignature(s)]);
     const seen = byId.get(s.id);
     if (!seen) {
       byId.set(s.id, s);
@@ -152,5 +188,18 @@ export function readScenarioDetails(resultsDir: string): ScenarioDetail[] {
       seen.retries += 1;
     }
   }
+  for (const [id, s] of byId) {
+    const sigs = signatures.get(id) ?? [];
+    const rows = distinctRows(sigs);
+    if (rows > 1) {
+      s.mergedExamples = rows;
+      s.retries = sigs.length - rows;
+    }
+  }
   return [...byId.values()].sort((a, b) => (a.start ?? 0) - (b.start ?? 0));
+}
+
+/** Titles of scenarios whose outline example rows were merged, for the run log. */
+export function mergedOutlineTitles(scenarios: ScenarioDetail[]): string[] {
+  return scenarios.filter((s) => s.mergedExamples > 1).map((s) => `${s.title} (${s.mergedExamples} rows)`);
 }

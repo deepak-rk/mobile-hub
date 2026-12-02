@@ -398,6 +398,8 @@ export interface ScenarioDetail {
   steps: ScenarioStep[];
   images: string[];
   retries: number;
+  /** Outline example rows the reporter merged under this one name (0 when none). */
+  mergedExamples: number;
 }
 
 /** Each scenario of a run with its steps; polled while the run is going (results land as it runs). */

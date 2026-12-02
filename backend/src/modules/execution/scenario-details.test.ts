@@ -2,7 +2,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { readScenarioDetails, scenarioOf } from './scenario-details';
+import { distinctRows, mergedOutlineTitles, readScenarioDetails, scenarioOf } from './scenario-details';
 import { allureCommand, generateRunReport } from './run-archives';
 
 const dirs: string[] = [];
@@ -96,6 +96,42 @@ describe('readScenarioDetails', () => {
       ['Logs in', 'passed', 1],
     ]);
     expect(readScenarioDetails(path.join(dir, 'missing'))).toEqual([]);
+  });
+});
+
+describe('Scenario Outline rows merged under one name', () => {
+  const step = (name: string) => ({ name, status: 'passed', start: 1, stop: 2 });
+  const attempt = (uuid: string, start: number, tab: string, extra: unknown[] = []) =>
+    result({
+      uuid,
+      name: 'Opens a tab',
+      start,
+      stop: start + 10,
+      status: 'passed',
+      steps: [step('findElement'), step('Given the app is launched'), step(`When I open the "${tab}" tab`), ...extra],
+    });
+
+  it('tells example rows (different step text) from retries (same text, or cut short)', () => {
+    expect(distinctRows([['Given a', 'When b'], ['Given a', 'When b']])).toBe(1); // a retry
+    expect(distinctRows([['Given a'], ['Given a', 'When b']])).toBe(1); // a retry that failed early
+    expect(distinctRows([['Given a', 'When b'], ['Given a', 'When c']])).toBe(2); // two rows
+    expect(distinctRows([[], []])).toBe(1);
+  });
+
+  it('flags the merge and counts only real retries, and names it for the run log', () => {
+    const dir = tmp();
+    const write = (f: string, r: unknown) => fs.writeFileSync(path.join(dir, f), JSON.stringify(r));
+    write('a-result.json', attempt('a', 100, 'Login'));
+    write('b-result.json', attempt('b', 200, 'Home'));
+    write('c-result.json', attempt('c', 300, 'Home')); // a retry of the Home row
+    const [s] = readScenarioDetails(dir);
+    expect(s).toMatchObject({ title: 'Opens a tab', mergedExamples: 2, retries: 1 });
+    expect(mergedOutlineTitles([s])).toEqual(['Opens a tab (2 rows)']);
+
+    const plain = tmp();
+    fs.writeFileSync(path.join(plain, 'a-result.json'), JSON.stringify(attempt('a', 100, 'Login')));
+    fs.writeFileSync(path.join(plain, 'b-result.json'), JSON.stringify(attempt('b', 200, 'Login')));
+    expect(readScenarioDetails(plain)[0]).toMatchObject({ mergedExamples: 0, retries: 1 });
   });
 });
 

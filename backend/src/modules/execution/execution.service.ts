@@ -54,6 +54,7 @@ import {
 } from './execution-run.model';
 import { publishExecutionEvent } from './execution.events';
 import { generateRunReport } from './run-archives';
+import { mergedOutlineTitles, readScenarioDetails } from './scenario-details';
 import { ConflictError, NotFoundError, ValidationError } from '../../common/errors/app-error';
 
 export class RunNotCancellableError extends ConflictError {
@@ -1046,6 +1047,22 @@ async function buildRunReport(run: IExecutionRun, logStream: fs.WriteStream, pro
 }
 
 /**
+ * Says so in the run log when a Scenario Outline's example rows were merged
+ * into one test (see `ScenarioDetail.mergedExamples`): the counts then
+ * under-report, and the fix is in the feature file, not here.
+ */
+function warnMergedOutlines(run: IExecutionRun, logStream: fs.WriteStream): void {
+  if (!run.artifactsPath) return;
+  const merged = mergedOutlineTitles(readScenarioDetails(path.join(run.artifactsPath, ALLURE_RESULTS_DIRNAME)));
+  if (merged.length === 0) return;
+  const line =
+    `results: ${merged.length} Scenario Outline(s) report every example row under one name, so they count as one test: ` +
+    `${merged.slice(0, 5).join('; ')}. Put a <placeholder> from the Examples table in the scenario name to report each row separately.\n`;
+  logStream.write(line);
+  publishExecutionEvent(run.id as string, { type: 'log', line });
+}
+
+/**
  * Records the commit the run actually executed against.
  *
  * `branch` alone does not identify what ran: a branch moves, so two runs of
@@ -1442,6 +1459,7 @@ async function runExecution(
     // Before `run.save()` and before the workspace is removed, for the same
     // two reasons as the report above.
     collectTestSummary(run, logStream);
+    warnMergedOutlines(run, logStream);
     // Before the workspace is removed below. Only when the package files are
     // unchanged since the key was taken: a run that edited them holds a tree
     // for some other key.

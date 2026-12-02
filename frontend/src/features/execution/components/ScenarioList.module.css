@@ -283,3 +283,12 @@
   clip: rect(0 0 0 0);
   white-space: nowrap;
 }
+
+.note {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border-left: 3px solid var(--status-warning);
+  background: var(--bg-elevated);
+  border-radius: var(--radius-control);
+  color: var(--text-secondary);
+}
