@@ -13,6 +13,7 @@ import {
   listExecutionRuns,
   resyncExecutionRun,
   triggerExecutionRun,
+  triggerVariantGroup,
 } from './execution.service';
 import type { IExecutionRun } from './execution-run.model';
 import { subscribeToExecutionEvents } from './execution.events';
@@ -50,6 +51,8 @@ const listQuery = z.object({
   suite: z.string().optional(),
   /** A project variant (e.g. a brand or market build); the runs of that variant only. */
   variant: z.string().optional(),
+  /** The runs of one multi-variant trigger. */
+  group: z.string().regex(/^[0-9a-f]{24}$/).optional().or(z.literal('')),
 });
 
 const triggerBody = z.object({
@@ -61,6 +64,8 @@ const triggerBody = z.object({
   // rule as suite discovery's ?branch=.
   branch: branchRefSchema,
   variant: z.string().min(1).max(64).optional(),
+  /** Several variants in one trigger: one run each, sharing a group id. Not with `variant`. */
+  variants: z.array(z.string().min(1).max(64)).min(1).max(20).optional(),
   suite: z.string().min(1),
   // Both optional now: a configured project already declares how it installs
   // and runs, so making the operator retype it was the config not being used.
@@ -340,6 +345,19 @@ export const executionRoutes: FastifyPluginAsync = async (app) => {
       // global error handler in app.ts maps it, so nothing here catches it.
       const setup = body.data.setup ?? resolveInstallCommand(automation) ?? undefined;
       const runCommand = body.data.run ?? resolveRunCommand(automation, body.data.suite);
+
+      if (body.data.variants) {
+        if (body.data.variant) throw new ValidationError('Send either variant or variants, not both.');
+        const { variants, ...rest } = body.data;
+        const group = await triggerVariantGroup(
+          { ...rest, setup, run: runCommand, triggeredBy: req.user.sub },
+          variants,
+          automation,
+          app.config.appium,
+          project,
+        );
+        return reply.status(201).send(group);
+      }
 
       const run = await triggerExecutionRun(
         { ...body.data, setup, run: runCommand, triggeredBy: req.user.sub },

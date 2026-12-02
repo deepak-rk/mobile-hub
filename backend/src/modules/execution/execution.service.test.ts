@@ -12,6 +12,7 @@ import * as devicesService from '../devices/devices.service';
 import * as activityService from '../activity/activity.service';
 import {
   triggerExecutionRun,
+  triggerVariantGroup,
   cancelExecutionRun,
   recoverOrphanedRuns,
   sweepFinishedWorkspaces,
@@ -288,6 +289,33 @@ describe('triggerExecutionRun: project platforms and variants', () => {
     findBuild.mockResolvedValue({ version: '1.2.0', variant: null } as never);
     await withBuild('alpha');
     expect(create).toHaveBeenCalledTimes(2);
+  });
+
+  it('starts one run per variant under one group id, in the declared spellings', async () => {
+    const create = vi.spyOn(ExecutionRun, 'create').mockImplementation((async (doc: unknown) => fakeRunDoc(doc as never)) as never);
+    vi.spyOn(devicesService, 'acquireLock').mockResolvedValue(null);
+    const res = await triggerVariantGroup({ ...baseInput, project: 'branded', run: runCmd }, ['ALPHA', 'beta', 'alpha'], projects.branded.automation, undefined, projects.branded);
+    const docs = create.mock.calls.map((c) => c[0] as { variant: string; groupId: string });
+    expect(docs.map((d) => d.variant)).toEqual(['alpha', 'beta']);
+    expect(new Set(docs.map((d) => d.groupId))).toEqual(new Set([res.groupId]));
+    expect(res.runs).toHaveLength(2);
+    expect(res.failed).toEqual([]);
+  });
+
+  it('starts nothing when any variant is unknown; reports a run that could not start and keeps the rest', async () => {
+    const create = vi.spyOn(ExecutionRun, 'create');
+    await expect(
+      triggerVariantGroup({ ...baseInput, project: 'branded', run: runCmd }, ['alpha', 'gamma'], projects.branded.automation, undefined, projects.branded),
+    ).rejects.toMatchObject({ code: 'VARIANT_UNKNOWN' });
+    expect(create).not.toHaveBeenCalled();
+
+    vi.spyOn(devicesService, 'acquireLock').mockResolvedValue(null);
+    create
+      .mockImplementationOnce((async (doc: unknown) => fakeRunDoc(doc as never)) as never)
+      .mockRejectedValueOnce(Object.assign(new Error('disk full'), { code: 'BOOM' }));
+    const res = await triggerVariantGroup({ ...baseInput, project: 'branded', run: runCmd }, ['alpha', 'beta'], projects.branded.automation, undefined, projects.branded);
+    expect(res.runs).toHaveLength(1);
+    expect(res.failed).toEqual([{ variant: 'beta', code: 'BOOM', message: 'disk full' }]);
   });
 
   it('records the hub as the executor', async () => {

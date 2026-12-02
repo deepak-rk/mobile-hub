@@ -19,6 +19,7 @@ import type { ExecutionRun } from '../types';
 import { LogViewer } from '../components/LogViewer';
 import { CinemaPanel } from '../components/CinemaPanel';
 import { ScenarioList } from '../components/ScenarioList';
+import { GroupSiblings } from '../components/GroupSiblings';
 import { useAuth } from '@/features/auth/useAuth';
 import { useDevice } from '@/features/devices/api/devices.api';
 import { DeviceStream } from '@/features/devices/components/DeviceStream';
@@ -477,6 +478,9 @@ export function RunDetailPage() {
                         ]
                       : []),
                     { term: 'Suite', value: <Mono>{run.suite}</Mono> },
+                    ...(run.groupId
+                      ? [{ term: 'Variants run together', value: <GroupSiblings groupId={run.groupId} currentId={run._id} /> }]
+                      : []),
                     {
                       term: 'Device',
                       value: (

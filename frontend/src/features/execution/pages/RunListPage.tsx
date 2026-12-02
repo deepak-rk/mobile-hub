@@ -29,11 +29,11 @@ import styles from './RunListPage.module.css';
  * endpoint.
  */
 export function RunListPage() {
-  const { project, setProject, deviceUdid, machineId, clearDevice, suite, clearSuite, variant, setVariant } = useRunFilters();
+  const { project, setProject, deviceUdid, machineId, clearDevice, suite, clearSuite, variant, setVariant, group, clearGroup } = useRunFilters();
   const { data: projectList } = useProjects();
   const variants = [...new Set((projectList ?? []).flatMap((p) => p.variants ?? []))].sort();
   const [tab, setTab] = usePipelineTab();
-  const { data: runs, isPending, error, refetch } = useExecutionRuns({ project, deviceUdid, machineId, suite, variant });
+  const { data: runs, isPending, error, refetch } = useExecutionRuns({ project, deviceUdid, machineId, suite, variant, group });
 
   const allRuns = runs ?? [];
   const currentRuns = allRuns.filter((r) => isInFlight(r.status));
@@ -147,6 +147,8 @@ export function RunListPage() {
             onClearDevice={clearDevice}
             suite={suite}
             onClearSuite={clearSuite}
+            group={group}
+            onClearGroup={clearGroup}
             variant={variant}
             variants={variants}
             onVariantChange={setVariant}
@@ -155,7 +157,7 @@ export function RunListPage() {
             <a
               className={styles.export}
               href={`${api.defaults.baseURL ?? '/api'}/execution/export.csv?${new URLSearchParams(
-                Object.entries({ project, deviceUdid, machineId, suite, variant }).filter((e): e is [string, string] => Boolean(e[1])),
+                Object.entries({ project, deviceUdid, machineId, suite, variant, group }).filter((e): e is [string, string] => Boolean(e[1])),
               ).toString()}`}
               download
             >

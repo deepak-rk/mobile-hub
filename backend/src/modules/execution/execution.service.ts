@@ -89,6 +89,8 @@ export interface TriggerExecutionInput {
   /** Set by the scheduler; a rerun is recognised from `rerun`, anything else is manual. */
   source?: 'schedule';
   scheduleId?: string;
+  /** Shared by the runs of one multi-variant trigger (`triggerVariantGroup`). */
+  groupId?: string;
 }
 
 export class DuplicateRunError extends ConflictError {
@@ -226,6 +228,7 @@ export async function triggerExecutionRun(
     executor: { kind: 'hub', machineId: env.HUB_MACHINE_ID },
     source: input.source ?? (input.rerun ? 'rerun' : 'manual'),
     scheduleId: input.scheduleId ?? null,
+    groupId: input.groupId ?? null,
     rerun: input.rerun ?? null,
     status: 'queued',
     stages: [
@@ -1585,6 +1588,8 @@ export async function listExecutionRuns(filters: {
   /** Lets an analytics suite breakdown link straight to the runs behind a number. */
   suite?: string;
   variant?: string;
+  /** The runs of one multi-variant trigger. */
+  group?: string;
 }): Promise<IExecutionRun[]> {
   const query: Record<string, unknown> = {};
   if (filters.project) query.project = filters.project;
@@ -1593,6 +1598,7 @@ export async function listExecutionRuns(filters: {
   if (filters.deviceUdid) query.deviceUdid = filters.deviceUdid;
   if (filters.suite) query.suite = filters.suite;
   if (filters.variant) query.variant = filters.variant;
+  if (filters.group) query.groupId = filters.group;
   return ExecutionRun.find(query).sort({ createdAt: -1 });
 }
 
@@ -1747,6 +1753,49 @@ export async function sweepStaleCacheSnapshots(
     ),
   );
   return stale.length;
+}
+
+export interface VariantGroupResult {
+  groupId: string;
+  runs: IExecutionRun[];
+  /** Variants whose run could not be started (a duplicate already in flight, say); the others still run. */
+  failed: { variant: string; code: string; message: string }[];
+}
+
+/**
+ * One trigger, several variants: one run per variant, sharing a `groupId`
+ * (on one device they queue behind each other). Every variant is checked
+ * before any run is created, so a typo starts nothing; a run that cannot
+ * start once creation is under way (a duplicate already in flight) is
+ * reported and the rest go ahead.
+ */
+export async function triggerVariantGroup(
+  input: Omit<TriggerExecutionInput, 'variant' | 'groupId'>,
+  variants: string[],
+  automation: EffectiveConfig['automation'] = PLATFORM_DEFAULTS.automation,
+  appiumConfig?: EffectiveConfig['appium'],
+  project?: ProjectConfig,
+): Promise<VariantGroupResult> {
+  if ((project?.variants ?? []).length === 0) {
+    throw new ValidationError(`${project?.displayName ?? input.project} declares no variants to run together.`, 'VARIANT_NOT_DECLARED');
+  }
+  const resolved = [...new Set(variants.map((v) => resolveRunVariant(project, v) as string))];
+  const groupId = new Types.ObjectId().toString();
+  const runs: IExecutionRun[] = [];
+  const failed: VariantGroupResult['failed'] = [];
+  for (const variant of resolved) {
+    try {
+      runs.push(await triggerExecutionRun({ ...input, variant, groupId }, automation, appiumConfig, project));
+    } catch (err) {
+      const e = err as { code?: string; message?: string };
+      if (runs.length === 0 && resolved.length === 1) throw err;
+      failed.push({ variant, code: e.code ?? 'TRIGGER_FAILED', message: e.message ?? String(err) });
+    }
+  }
+  if (runs.length === 0) {
+    throw new ConflictError(`No run could be started: ${failed.map((f) => `${f.variant}: ${f.message}`).join('; ')}`, 'GROUP_NOT_STARTED');
+  }
+  return { groupId, runs, failed };
 }
 
 /**

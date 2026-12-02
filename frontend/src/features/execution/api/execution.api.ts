@@ -19,6 +19,8 @@ export interface RunFilters {
   suite?: string;
   /** A project variant: the runs of that variant only. */
   variant?: string;
+  /** The runs one multi-variant trigger started. */
+  group?: string;
 }
 
 /**
@@ -186,8 +188,10 @@ export interface TriggerRunInput {
   deviceUdid: string;
   project: string;
   branch: string;
-  /** Required when the project declares variants. */
+  /** Required when the project declares variants (or `variants`, for one run each). */
   variant?: string;
+  /** Several variants at once: one run each, sharing a group id. */
+  variants?: string[];
   suite: string;
   setup?: { command: string; args: string[] };
   /**
@@ -197,11 +201,20 @@ export interface TriggerRunInput {
   run?: { command: string; args: string[] };
 }
 
+/** What a multi-variant trigger answers: the runs it started, and any variant that could not start. */
+export interface VariantGroup {
+  groupId: string;
+  runs: ExecutionRun[];
+  failed: { variant: string; code: string; message: string }[];
+}
+
+export const isVariantGroup = (x: ExecutionRun | VariantGroup): x is VariantGroup => 'groupId' in x && 'runs' in x;
+
 export function useTriggerRun() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (input: TriggerRunInput) =>
-      (await api.post<ExecutionRun>('/execution', input)).data,
+      (await api.post<ExecutionRun | VariantGroup>('/execution', input)).data,
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ['runs'] });
       void qc.invalidateQueries({ queryKey: ['devices'] });

@@ -15,6 +15,8 @@ export function RunFilterBar({
   onClearDevice,
   suite,
   onClearSuite,
+  group = '',
+  onClearGroup,
   variant = '',
   variants = [],
   onVariantChange,
@@ -25,6 +27,9 @@ export function RunFilterBar({
   onClearDevice: () => void;
   suite: string;
   onClearSuite: () => void;
+  /** A multi-variant group being shown, by id. */
+  group?: string;
+  onClearGroup?: () => void;
   variant?: string;
   /** Every variant the declared projects use; the filter is hidden when there are none. */
   variants?: string[];
@@ -69,6 +74,15 @@ export function RunFilterBar({
           Suite <Mono>{suite}</Mono>
           <button type="button" className={styles.clear} onClick={onClearSuite}>
             Clear suite
+          </button>
+        </span>
+      ) : null}
+
+      {group !== '' && onClearGroup ? (
+        <span className={styles.device}>
+          One trigger, every variant
+          <button type="button" className={styles.clear} onClick={onClearGroup}>
+            Show all runs
           </button>
         </span>
       ) : null}

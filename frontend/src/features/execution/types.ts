@@ -26,6 +26,8 @@ export interface ExecutionRun {
   /** Absent on runs from before it existed: see `runSource`. */
   source?: 'manual' | 'schedule' | 'rerun' | null;
   scheduleId?: string | null;
+  /** Shared by the runs one trigger started across several variants. */
+  groupId?: string | null;
   suite: string;
   triggeredBy: string;
   status: RunStatus;

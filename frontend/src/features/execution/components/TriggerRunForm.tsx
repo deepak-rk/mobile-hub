@@ -13,12 +13,16 @@ import {
   useReloadConfig,
   useSuites,
   useTriggerRun,
+  isVariantGroup,
 } from '../api/execution.api';
 import { resolvePresetDevice, useRunPresets } from '../hooks/useRunPresets';
 import { ScheduleDialog } from '@/features/schedules/components/ScheduleDialog';
 import styles from './TriggerRunForm.module.css';
 
 /** Splits a command string into argv without pretending to be a real shell. */
+/** The variant picker's "every variant" choice: one run each, under one group id. */
+const ALL_VARIANTS = '__all__';
+
 function parseCommand(input: string): { command: string; args: string[] } | null {
   const parts = input.trim().split(/\s+/).filter(Boolean);
   if (parts.length === 0) return null;
@@ -218,8 +222,9 @@ export function TriggerRunForm() {
         project: project.trim(),
         branch: branch.trim(),
         // Only sent for a project that declares variants; a stale value from
-        // a preset or another project would be a 400.
+        // a preset or another project would be a 400. "All" is one run per variant.
         variant: variants.includes(variant) ? variant : undefined,
+        variants: variant === ALL_VARIANTS && variants.length > 0 ? variants : undefined,
         suite: suite.trim(),
         setup: parseCommand(setupCmd) ?? undefined,
         // Omitted rather than sent empty, so the backend falls back to the
@@ -227,7 +232,10 @@ export function TriggerRunForm() {
         run: run ?? undefined,
         ...(allowDuplicate ? { allowDuplicate: true } : {}),
       },
-      { onSuccess: (created) => navigate(`/execution/${created._id}`) },
+      {
+        onSuccess: (created) =>
+          navigate(isVariantGroup(created) ? `/execution?tab=history&group=${created.groupId}` : `/execution/${created._id}`),
+      },
     );
   }
 
@@ -418,7 +426,7 @@ export function TriggerRunForm() {
                 <select
                   id="variant"
                   className={styles.select}
-                  value={variants.includes(variant) ? variant : ''}
+                  value={variants.includes(variant) || (variant === ALL_VARIANTS && variants.length > 1) ? variant : ''}
                   required
                   onChange={(e) => setVariant(e.target.value)}
                 >
@@ -428,6 +436,9 @@ export function TriggerRunForm() {
                       {v}
                     </option>
                   ))}
+                  {variants.length > 1 ? (
+                    <option value={ALL_VARIANTS}>All variants ({variants.length} runs, one group)</option>
+                  ) : null}
                 </select>
               </div>
             </div>

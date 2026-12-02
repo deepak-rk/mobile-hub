@@ -32,6 +32,8 @@ export function useRunFilters() {
   const [suite, setSuite] = useSearchParamsState('suite', '');
   // Variant is a first-class way runs are organised (a brand or market build), so it is a top-level filter.
   const [variant, setVariant] = useSearchParamsState('variant', '');
+  // Link-set by a multi-variant trigger and the group badge on a run.
+  const [group, setGroup] = useSearchParamsState('group', '');
 
   useEffect(() => {
     const timer = setTimeout(() => setUrlProject(project), PROJECT_DEBOUNCE_MS);
@@ -48,6 +50,8 @@ export function useRunFilters() {
     clearSuite: () => setSuite(''),
     variant,
     setVariant,
+    group,
+    clearGroup: () => setGroup(''),
     clearDevice: () => {
       setDeviceUdid('');
       setMachineId('');

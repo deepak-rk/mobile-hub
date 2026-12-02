@@ -140,6 +140,12 @@ export interface IExecutionRun extends Document {
   /** The schedule that fired it, when `source` is `schedule`. */
   scheduleId: string | null;
   /**
+   * Shared by the runs one trigger started across several variants (same
+   * suite, device and build, one run per variant), so they are read as one
+   * piece of work. Null for a run triggered on its own.
+   */
+  groupId: string | null;
+  /**
    * Set when this run is a rerun: which run it repeats, and whether it reran
    * everything or only that run's failed tests (`tests` lists their ids).
    * Failed-only reruns are left out of analytics, whose pass rates compare
@@ -281,6 +287,7 @@ const executionRunSchema = new Schema<IExecutionRun>(
     snapshot: { type: runSnapshotSchema, default: null },
     source: { type: String, enum: ['manual', 'schedule', 'rerun'], default: null },
     scheduleId: { type: String, default: null },
+    groupId: { type: String, default: null, index: { sparse: true } },
     executor: {
       type: new Schema(
         { kind: { type: String, enum: ['hub', 'agent'], required: true }, machineId: { type: String, required: true } },

@@ -49,12 +49,23 @@ const columns = [
   columnHelper.accessor('project', {
     header: 'Project',
     cell: (info) => (
-      <Link to={`/execution/${info.row.original._id}`} className={styles.link}>
-        <span className={`${styles.project} ${styles.truncate}`} title={info.getValue()}>
-          {info.getValue()}
-        </span>
-        {info.row.original.variant ? <span className={styles.variant}>{info.row.original.variant}</span> : null}
-      </Link>
+      <>
+        <Link to={`/execution/${info.row.original._id}`} className={styles.link}>
+          <span className={`${styles.project} ${styles.truncate}`} title={info.getValue()}>
+            {info.getValue()}
+          </span>
+          {info.row.original.variant ? <span className={styles.variant}>{info.row.original.variant}</span> : null}
+        </Link>
+        {info.row.original.groupId ? (
+          <Link
+            to={`/execution?tab=history&group=${info.row.original.groupId}`}
+            className={styles.variant}
+            title="Started by one trigger with the other variants; show them together"
+          >
+            group
+          </Link>
+        ) : null}
+      </>
     ),
   }),
   columnHelper.accessor('suite', {
