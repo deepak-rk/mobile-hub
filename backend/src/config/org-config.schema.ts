@@ -158,6 +158,24 @@ const variantIdSchema = z
     'A variant id may contain only letters, digits, ".", "_" and "-".',
   );
 
+/**
+ * Device settings a project's suites depend on, applied to the device before
+ * the tests start (each one read back from the phone), then a pause for the
+ * UI to settle. Android only for now; the agent has no iOS equivalent yet.
+ */
+export const deviceStateSchema = z
+  .object({
+    appearance: z.enum(['dark', 'light']).optional(),
+    // Android's text-size setting; the system UI offers 0.85 to 2.
+    fontScale: z.number().min(0.85).max(2).optional(),
+    // A GPS fix; emulators only (adb cannot move a real phone).
+    location: z.object({ latitude: z.number().min(-90).max(90), longitude: z.number().min(-180).max(180) }).strict().optional(),
+    // How long to wait after the last setting before the suite starts.
+    settleSeconds: z.number().min(0).max(30).optional(),
+  })
+  .strict();
+export type DeviceState = z.infer<typeof deviceStateSchema>;
+
 const projectConfigSchema = z
   .object({
     displayName: z.string().optional(),
@@ -176,6 +194,7 @@ const projectConfigSchema = z
         message: 'Two variants differ only in case, spaces, ".", "_" or "-" (they would match the same builds and runs).',
       })
       .optional(),
+    deviceState: deviceStateSchema.optional(),
     automation: automationConfigSchema.optional(),
   })
   .strict();
@@ -243,6 +262,8 @@ export interface ProjectConfig {
   platforms: Platform[];
   /** Empty means the project has no variant dimension. */
   variants: string[];
+  /** Set on the device before each run's tests; null when the project declares none. */
+  deviceState: DeviceState | null;
   /** Fully resolved: the project's own overrides merged over the org defaults. */
   automation: AutomationConfig;
 }
@@ -271,6 +292,7 @@ export function resolveProjects(
       displayName: project.displayName ?? id,
       platforms: project.platforms ?? (project.platform ? [project.platform] : []),
       variants: [...new Set(project.variants ?? [])],
+      deviceState: project.deviceState ?? null,
       automation: normalizeAutomation({ ...automation, ...stripUndefined(project.automation) }),
     };
   }

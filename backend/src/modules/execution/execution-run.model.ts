@@ -48,6 +48,7 @@ export const ERROR_CLASSES = [
   'test_assertion',
   'no_tests_matched',
   'run_timeout',
+  'device_state_failed',
   'hub_restarted',
   'cancelled',
   'unknown',
@@ -139,6 +140,8 @@ export interface IExecutionRun extends Document {
   source: RunSource | null;
   /** The schedule that fired it, when `source` is `schedule`. */
   scheduleId: string | null;
+  /** The project's device settings, frozen at trigger and applied before the tests. Null when none. */
+  deviceState: Record<string, unknown> | null;
   /**
    * Shared by the runs one trigger started across several variants (same
    * suite, device and build, one run per variant), so they are read as one
@@ -288,6 +291,7 @@ const executionRunSchema = new Schema<IExecutionRun>(
     source: { type: String, enum: ['manual', 'schedule', 'rerun'], default: null },
     scheduleId: { type: String, default: null },
     groupId: { type: String, default: null, index: { sparse: true } },
+    deviceState: { type: Schema.Types.Mixed, default: null },
     executor: {
       type: new Schema(
         { kind: { type: String, enum: ['hub', 'agent'], required: true }, machineId: { type: String, required: true } },

@@ -1,6 +1,6 @@
 import * as fs from 'fs';
 import { recordActivity } from '../activity/activity.service';
-import { queueRunFrame } from '../device-jobs/device-jobs.service';
+import { applyRunDeviceState, queueRunFrame } from '../device-jobs/device-jobs.service';
 import * as path from 'path';
 import * as os from 'os';
 import * as crypto from 'crypto';
@@ -13,7 +13,7 @@ import {
   ManagedProcess,
 } from '../../common/process-supervisor';
 import { env } from '../../config/env';
-import { EffectiveConfig, PLATFORM_DEFAULTS, ProjectConfig } from '../../config/org-config.schema';
+import { EffectiveConfig, PLATFORM_DEFAULTS, ProjectConfig, type DeviceState } from '../../config/org-config.schema';
 import { acquireLock, getDevice, releaseLock } from '../devices/devices.service';
 import { Device } from '../devices/device.model';
 import { getBuild } from '../builds/builds.service';
@@ -229,6 +229,7 @@ export async function triggerExecutionRun(
     source: input.source ?? (input.rerun ? 'rerun' : 'manual'),
     scheduleId: input.scheduleId ?? null,
     groupId: input.groupId ?? null,
+    deviceState: project?.deviceState ?? null,
     rerun: input.rerun ?? null,
     status: 'queued',
     stages: [
@@ -1342,6 +1343,38 @@ async function runExecution(
 
     await setStatus(run, 'running');
     await setStage(run, 'execute', 'running');
+
+    // Before the suite: the device settings it depends on, each read back,
+    // then a pause for the UI. A setting that does not take is the device's
+    // fault, never the app's.
+    if (run.deviceState && Object.keys(run.deviceState).length > 0) {
+      const device = await getDevice(input.deviceUdid, input.machineId).catch(() => null);
+      if (device?.platform === 'ios') {
+        const line = 'device state: not applied, the agent can set it on Android only\n';
+        logStream.write(line);
+        publishExecutionEvent(runId, { type: 'log', line });
+      } else {
+        const failure = await applyRunDeviceState(
+          { machineId: run.machineId, deviceUdid: run.deviceUdid, runId },
+          run.deviceState as DeviceState,
+          (line) => {
+            logStream.write(line);
+            publishExecutionEvent(runId, { type: 'log', line });
+          },
+          () => cancelledRuns.has(runId),
+        );
+        if (failure === 'cancelled' || cancelledRuns.has(runId)) {
+          await setStage(run, 'execute', 'error', 'cancelled');
+          await setStatus(run, 'cancelled');
+          return;
+        }
+        if (failure) {
+          await setStage(run, 'execute', 'error', `Device state not applied: ${failure}`);
+          await failRun(run, 'infra', 'device_state_failed');
+          return;
+        }
+      }
+    }
     await boardWrite('execute', markRunScenarios(run, 'executing'));
 
     // Started here rather than at trigger time: the server is only needed for

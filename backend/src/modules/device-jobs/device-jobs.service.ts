@@ -4,6 +4,7 @@ import { ExecutionRun } from '../execution/execution-run.model';
 import * as fs from 'fs';
 import * as path from 'path';
 import { env } from '../../config/env';
+import type { DeviceState } from '../../config/org-config.schema';
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from '../../common/errors/app-error';
 import { describeAction, READ_ONLY_ACTIONS, type DeviceAction } from '../../common/device-actions';
 import { resolveDevice } from '../devices/devices.service';
@@ -315,6 +316,75 @@ export async function queueRunFrame(machineId: string, deviceUdid: string, runId
     runId,
   });
   jobEvents.emit(machineId);
+}
+
+/** The device actions a declared device state means, in the order they are applied. Exported for testing. */
+export function deviceStateActions(state: DeviceState): DeviceAction[] {
+  const actions: DeviceAction[] = [];
+  if (state.appearance) actions.push({ kind: 'appearance', mode: state.appearance });
+  if (state.fontScale !== undefined) actions.push({ kind: 'font_scale', scale: state.fontScale });
+  if (state.location) actions.push({ kind: 'location', latitude: state.location.latitude, longitude: state.location.longitude });
+  return actions;
+}
+
+const STATE_JOB_WAIT_MS = 90_000;
+
+export interface ApplyStateDeps {
+  sleep: (ms: number) => Promise<void>;
+  now: () => number;
+}
+
+const realDeps: ApplyStateDeps = { sleep: (ms) => new Promise((r) => setTimeout(r, ms)), now: () => Date.now() };
+
+/**
+ * Puts a run's device into the state its suite expects, before the tests:
+ * one device job per setting, each awaited until the agent reports it (the
+ * agent reads each one back from the phone), then `settleSeconds` for the
+ * UI to redraw. Queued like the run's replay frames, not through
+ * createDeviceJob: the run already holds the device.
+ *
+ * Returns the first failure, or null when every setting took.
+ */
+export async function applyRunDeviceState(
+  run: { machineId: string; deviceUdid: string; runId: string },
+  state: DeviceState,
+  log: (line: string) => void,
+  isCancelled: () => boolean,
+  deps: ApplyStateDeps = realDeps,
+): Promise<string | null> {
+  for (const action of deviceStateActions(state)) {
+    if (isCancelled()) return 'cancelled';
+    const job = await DeviceJob.create({
+      machineId: run.machineId,
+      deviceUdid: run.deviceUdid,
+      action,
+      requestedBy: `run:${run.runId}`,
+      idempotencyKey: null,
+      runId: run.runId,
+    });
+    jobEvents.emit(run.machineId);
+    const deadline = deps.now() + STATE_JOB_WAIT_MS;
+    let done: IDeviceJob | null = null;
+    while (deps.now() < deadline && !isCancelled()) {
+      const current = await DeviceJob.findById(job._id);
+      if (current && !['queued', 'running'].includes(current.status)) {
+        done = current;
+        break;
+      }
+      await deps.sleep(500);
+    }
+    if (isCancelled()) return 'cancelled';
+    const label = describeAction(action);
+    if (!done) return `${label}: the device's agent did not answer within ${STATE_JOB_WAIT_MS / 1000} s`;
+    if (done.status !== 'succeeded') return `${label}: ${done.error ?? done.status}`;
+    log(`device state: ${label} (${done.output ?? 'done'})\n`);
+  }
+  const settle = state.settleSeconds ?? 2;
+  if (settle > 0 && !isCancelled()) {
+    log(`device state: waiting ${settle} s for the screen to settle\n`);
+    await deps.sleep(settle * 1000);
+  }
+  return null;
 }
 
 /** A run's frames, oldest first, with the time each was taken. */

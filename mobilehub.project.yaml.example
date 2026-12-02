@@ -40,6 +40,15 @@ projects:
     # config). When declared, every run picks one and the runner gets it as
     # VARIANT. Omit it and runs have no variant.
     # variants: [brand-a, brand-b]
+    # Optional: device settings the suite depends on, applied to the device
+    # before each run's tests (each read back from the phone), then a pause
+    # for the screen to settle. Android; location works on emulators only.
+    # A setting that does not take fails the run as infrastructure.
+    # deviceState:
+    #   appearance: dark          # or light
+    #   fontScale: 1.3            # 0.85 to 2
+    #   location: { latitude: 48.8584, longitude: 2.2945 }
+    #   settleSeconds: 2
     automation:
       # This project has its own repo; everything else (runner, framework,
       # configPath, testDir) is inherited from the org defaults above.
