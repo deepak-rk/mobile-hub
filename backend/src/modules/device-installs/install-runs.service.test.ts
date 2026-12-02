@@ -100,6 +100,11 @@ describe('triggerInstallRun', () => {
 });
 
 describe('getPendingInstallsForMachine', () => {
+  // The per-target delivery claim (MongoDB-tested in install-lock.test.ts): granted here.
+  beforeEach(() => {
+    vi.spyOn(InstallRun, 'updateOne').mockResolvedValue({ modifiedCount: 1 } as never);
+  });
+
   it('only returns targets for the requested machine that are still queued', async () => {
     vi.spyOn(InstallRun, 'find').mockResolvedValue([
       {

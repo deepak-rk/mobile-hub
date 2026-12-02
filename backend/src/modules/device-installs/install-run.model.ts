@@ -31,6 +31,13 @@ export interface IInstallTarget {
   deviceUdid: string;
   machineId: string;
   status: InstallTargetStatus;
+  /**
+   * When the hub last handed this queued target to its agent. A queued target
+   * goes out once per lease (`DELIVERY_LEASE_MS`), not on every heartbeat:
+   * until its first progress report lands it is still `queued`, and was
+   * otherwise handed out again on each poll.
+   */
+  deliveredAt?: Date | null;
   /** 0-100, download progress toward the device — installing itself is fast and not sub-divided. */
   progress: number;
   error: string | null;
@@ -78,6 +85,7 @@ const installTargetSchema = new Schema<IInstallTarget>(
     startedAt: { type: Date, default: null },
     endedAt: { type: Date, default: null },
     packageName: { type: String, default: null },
+    deliveredAt: { type: Date, default: null },
   },
   { _id: false },
 );

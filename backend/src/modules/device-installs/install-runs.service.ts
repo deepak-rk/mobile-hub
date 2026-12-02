@@ -279,6 +279,36 @@ export async function knownPackagesByBuild(buildIds: string[]): Promise<Map<stri
  * start it a second time; see agent.ts's in-flight tracking for the other
  * half of that guard.
  */
+/**
+ * How long a delivered, still-queued target waits before it is handed out
+ * again. Long enough for an agent's first progress report to land; short
+ * enough that an agent that died before reporting gets the target again.
+ */
+export const DELIVERY_LEASE_MS = 2 * 60_000;
+
+/**
+ * Claims one queued target for delivery: true for exactly one caller per
+ * lease. Conditional on the target still being queued and undelivered (or
+ * its lease lapsed), so two heartbeats read together cannot both get it.
+ */
+async function claimDelivery(runId: unknown, machineId: string, deviceUdid: string, now: Date): Promise<boolean> {
+  const res = await InstallRun.updateOne(
+    {
+      _id: runId,
+      targets: {
+        $elemMatch: {
+          machineId,
+          deviceUdid,
+          status: 'queued',
+          $or: [{ deliveredAt: null }, { deliveredAt: { $lt: new Date(now.getTime() - DELIVERY_LEASE_MS) } }],
+        },
+      },
+    },
+    { $set: { 'targets.$.deliveredAt': now } },
+  );
+  return res.modifiedCount === 1;
+}
+
 export async function getPendingInstallsForMachine(
   machineId: string,
   // Org-wide toggle (EffectiveConfig.devices.grantPermissionsOnInstall),
@@ -301,10 +331,12 @@ export async function getPendingInstallsForMachine(
   const knownPackages = await knownPackagesByBuild(buildIds);
 
   const pending: PendingInstall[] = [];
+  const now = new Date();
   for (const run of runs) {
     const buildId = run.buildId.toString();
     for (const target of run.targets) {
       if (target.machineId === machineId && target.status === 'queued') {
+        if (!(await claimDelivery(run._id, machineId, target.deviceUdid, now))) continue;
         pending.push({
           installRunId: run.id as string,
           deviceUdid: target.deviceUdid,
