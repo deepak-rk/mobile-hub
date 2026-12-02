@@ -5,6 +5,8 @@ export interface BuildFetchContext {
   project: string;
   platform: IBuild['platform'];
   version: string;
+  /** The declared variant when the artifact is variant-specific, else null. */
+  variant?: string | null;
   /** Required for the 'url' provider; ignored by the others. */
   artifactUrl?: string;
 }

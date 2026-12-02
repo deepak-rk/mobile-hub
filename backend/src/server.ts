@@ -27,7 +27,7 @@ import {
   ANALYTICS_RECOMPUTE_INTERVAL_MS,
   WEEKLY_RECOMPUTE_INTERVAL_MS,
 } from './modules/analytics/analytics.service';
-import { runBuildGc, recoverOrphanedBuilds, BUILD_GC_INTERVAL_MS } from './modules/builds/builds.service';
+import { runBuildGc, recoverOrphanedBuilds, retireLegacyBuildIndexes, BUILD_GC_INTERVAL_MS } from './modules/builds/builds.service';
 import { releaseExpiredLocks, DEVICE_LOCK_SWEEP_INTERVAL_MS } from './modules/devices/devices.service';
 import { streamingService, recoverOrphanedStreamSessions } from './modules/streaming/streaming.service';
 import { shutdownAppiumServers } from './modules/execution/appium.service';
@@ -100,6 +100,8 @@ async function start(): Promise<void> {
     // Uses dynamicImport(), not raw `await import(...)`: tsc rewrites a
     // literal dynamic import to `require()` when compiling to CommonJS,
     // which breaks precisely this case (see common/dynamic-import.ts).
+    const retired = await retireLegacyBuildIndexes();
+    if (retired.length > 0) app.log.info(`Dropped index(es) the Build model replaced: ${retired.join(', ')}`);
     const { ensureIndexes } = await dynamicImport<typeof MongooseIndexGuard>('mongoose-index-guard');
     await ensureIndexes(mongoose);
   } catch (err) {

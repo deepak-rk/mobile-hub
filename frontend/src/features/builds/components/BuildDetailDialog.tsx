@@ -99,6 +99,7 @@ export function BuildDetailDialog({ build, onClose }: { build: Build | null; onC
             items={[
               { term: 'Project', value: build.project },
               { term: 'Version', value: <Mono>{build.version}</Mono> },
+              { term: 'Variant', value: build.variant ?? 'Every variant' },
               { term: 'Size', value: formatBytes(build.sizeBytes) },
               {
                 term: 'sha256',

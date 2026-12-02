@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { ambiguousVariants } from './variants';
 
 /**
  * Schema for the *raw* contents of mobilehub.org.yaml / mobilehub.project.yaml.
@@ -168,7 +169,13 @@ const projectConfigSchema = z
     // Optional run dimension (one build, several brand/market/config
     // targets). When declared, every run picks one and the runner gets it as
     // VARIANT; when absent, runs have no variant.
-    variants: z.array(variantIdSchema).min(1).optional(),
+    variants: z
+      .array(variantIdSchema)
+      .min(1)
+      .refine((v) => ambiguousVariants(v).length === 0, {
+        message: 'Two variants differ only in case, spaces, ".", "_" or "-" (they would match the same builds and runs).',
+      })
+      .optional(),
     automation: automationConfigSchema.optional(),
   })
   .strict();

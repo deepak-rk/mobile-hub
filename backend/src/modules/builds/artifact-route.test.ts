@@ -75,3 +75,39 @@ describe('GET /:id/artifact', () => {
     expect(res.headers['content-range']).toBe('bytes */1000');
   });
 });
+
+describe('POST / with a variant', () => {
+  let app: FastifyInstance;
+  beforeAll(async () => {
+    app = Fastify();
+    app.decorate('authenticate', vi.fn());
+    app.decorate('requireRole', () => async () => undefined);
+    app.decorate('config', { build: { provider: 'url' }, projects: { plain: { variants: [] }, branded: { variants: ['brand-a'] } } } as never);
+    await app.register(buildsRoutes);
+    await app.ready();
+  });
+  afterAll(async () => {
+    await app.close();
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  const post = (project: string, variant: string) =>
+    app.inject({ method: 'POST', url: '/', payload: { project, platform: 'android', version: '1.0.0', variant, artifactUrl: 'http://127.0.0.1:9/a.apk' } });
+
+  it("is the caller's 400 for a variant the project lacks, never a failed fetch's 502", async () => {
+    const fetch = vi.spyOn(service, 'triggerBuildFetch');
+    const res = await post('plain', 'brand-a');
+    expect(res.statusCode).toBe(400);
+    expect(res.json()).toMatchObject({ code: 'VARIANT_NOT_DECLARED' });
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it('fetches under the declared spelling', async () => {
+    const fetch = vi.spyOn(service, 'triggerBuildFetch').mockResolvedValue({ id: 'b2' } as never);
+    const res = await post('branded', 'Brand_A');
+    expect(res.statusCode).toBe(201);
+    expect(fetch.mock.calls[0][1]).toMatchObject({ variant: 'brand-a' });
+  });
+});

@@ -404,3 +404,9 @@ The first hub-lease draft took a free lease with `updateOne({ _id }, $set, { ups
 
 **Rule:** to take something that does not exist yet, insert and let the unique `_id` refuse the losers; to take it over, filter on exactly the holder you read (id and renewal time). An upsert filter must contain the condition that makes the write exclusive, not only the key.
 
+## 2026-12-02 — A validation inside a catch-all try became a 502
+
+The build fetch route wraps the fetch in `try { … } catch { reply 502 BUILD_FETCH_FAILED }`. I put the new variant check inside that try, so an unknown variant, a plain caller error, came back as "build fetch failed" (502). Found by calling the endpoint live; the unit tests called the service directly and could not see it.
+
+**Rule:** validate input before the try that maps failures to an upstream error, and pin the status code with a route-level test (`app.inject`), not only a service test.
+

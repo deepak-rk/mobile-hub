@@ -4,7 +4,8 @@ import * as crypto from 'crypto';
 import { Types } from 'mongoose';
 import { EffectiveConfig } from '../../config/org-config.schema';
 import { env } from '../../config/env';
-import { Build, IBuild } from './build.model';
+import { matchDeclaredVariant } from '../../config/variants';
+import { Build, IBuild, LEGACY_BUILD_INDEXES } from './build.model';
 import { getBuildProvider } from './providers/get-build-provider';
 import { publishBuildEvent } from './builds.events';
 import { ExecutionRun } from '../execution/execution-run.model';
@@ -12,7 +13,7 @@ import { ExecutionRun } from '../execution/execution-run.model';
 // this one, so reaching for it here would close a cycle. Same shape as the
 // ExecutionRun import above, which exists for the GC guard for the same reason.
 import { InstallRun } from '../device-installs/install-run.model';
-import { ConflictError } from '../../common/errors/app-error';
+import { ConflictError, ValidationError } from '../../common/errors/app-error';
 
 async function sha256File(filePath: string): Promise<string> {
   const hash = crypto.createHash('sha256');
@@ -29,7 +30,47 @@ export interface TriggerBuildFetchInput {
   project: string;
   platform: IBuild['platform'];
   version: string;
+  /** Resolved to the declared spelling (`resolveBuildVariant`); null or absent for a build every variant runs. */
+  variant?: string | null;
   artifactUrl?: string;
+}
+
+/**
+ * The declared variant a build request names, matched on the canonical key
+ * so "Brand_A" from a folder finds the declared "brand-a". Absent stays
+ * null: a build for every variant. Exported for testing.
+ */
+export function resolveBuildVariant(config: EffectiveConfig, project: string, raw: string | undefined): string | null {
+  if (!raw) return null;
+  const declared = config.projects[project]?.variants ?? [];
+  if (declared.length === 0) {
+    throw new ValidationError(`${project} declares no variants, so a build cannot name one ('${raw}').`, 'VARIANT_NOT_DECLARED');
+  }
+  const match = matchDeclaredVariant(declared, raw);
+  if (!match) {
+    throw new ValidationError(`Unknown variant '${raw}'. Declared: ${declared.join(', ')}.`, 'VARIANT_UNKNOWN');
+  }
+  return match;
+}
+
+/**
+ * Drops indexes the Build model no longer declares. Before `ensureIndexes`
+ * at boot: the old in-flight-fetch index keyed without the variant would
+ * otherwise go on refusing a second variant of a version being fetched.
+ */
+export async function retireLegacyBuildIndexes(): Promise<string[]> {
+  let existing: string[];
+  try {
+    existing = (await Build.collection.indexes()).map((i) => String(i.name));
+  } catch {
+    return []; // no collection yet
+  }
+  const dropped: string[] = [];
+  for (const name of LEGACY_BUILD_INDEXES.filter((n) => existing.includes(n))) {
+    await Build.collection.dropIndex(name);
+    dropped.push(name);
+  }
+  return dropped;
 }
 
 /**
@@ -69,7 +110,7 @@ function isDuplicateKeyError(err: unknown): boolean {
  * row is re-fetchable on purpose.
  */
 async function claimBuildFetch(input: TriggerBuildFetchInput): Promise<{ build: IBuild; isOwner: boolean }> {
-  const identity = { project: input.project, platform: input.platform, version: input.version };
+  const identity = { project: input.project, platform: input.platform, variant: input.variant ?? null, version: input.version };
   const candidateId = new Types.ObjectId();
 
   try {
@@ -209,7 +250,7 @@ async function runFetch(
     // sample is all a progress bar can express anyway.
     let lastPersistAt = 0;
     const { sourceUrl, sizeBytes, constraints, provenance } = await provider.fetch(
-      { project: input.project, platform: input.platform, version: input.version, artifactUrl: input.artifactUrl },
+      { project: input.project, platform: input.platform, version: input.version, variant: input.variant ?? null, artifactUrl: input.artifactUrl },
       destPath,
       (downloadedBytes, totalBytes) => {
         const now = Date.now();
@@ -371,6 +412,7 @@ export async function refetchBuild(config: EffectiveConfig, build: IBuild): Prom
       project: build.project,
       platform: build.platform,
       version: build.version,
+      variant: build.variant ?? null,
       artifactUrl: build.artifactUrl,
     },
     build,

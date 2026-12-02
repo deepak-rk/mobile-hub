@@ -126,6 +126,7 @@ The reviews were *right* about everything I could verify that wasn't stale — i
 | Scenarios panel (steps, timings, errors, screenshots) | **DONE 2026-11-30** | ✅ `scenario-details.ts`, `ScenarioList.tsx` |
 | One hub per database (lease) | **DONE 2026-12-02** | ✅ `modules/hosts/hub-lease.ts`, `server.ts` |
 | Merged Scenario Outline rows detected | **DONE 2026-12-02** | ✅ `distinctRows` in `scenario-details.ts`, `ScenarioList.tsx` |
+| Variant matched by canonical key; builds per variant | **DONE 2026-12-02** | ✅ `config/variants.ts`, `resolveBuildVariant`, `resolveRunVariant` |
 | Install progress never moves backwards | **DONE 2026-11-30** | ✅ `acceptsProgress` in `install-runs.service.ts` |
 | Device state: appearance, text size, location (Android) | **DONE 2026-11-30** | ✅ `common/device-actions.ts`, `agent/device-actions.ts`, `RemoteControls.tsx` |
 | macOS free memory via vm_stat | **DONE 2026-11-30** | ✅ `parseVmStatAvailable` in `agent/diagnostics.ts` |

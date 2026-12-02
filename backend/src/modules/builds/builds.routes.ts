@@ -8,6 +8,7 @@ import {
   listBuilds,
   purgeBuildArtifact,
   refetchBuild,
+  resolveBuildVariant,
   startBuildFetch,
   triggerBuildFetch,
 } from './builds.service';
@@ -20,6 +21,8 @@ const triggerBody = z.object({
   project: z.string().min(1),
   platform: z.enum(['android', 'ios']),
   version: z.string().min(1),
+  /** For a variant-specific artifact; any spelling of a declared variant. */
+  variant: z.string().min(1).max(64).optional(),
   artifactUrl: z.string().url().optional(),
   // Opt-in: return as soon as the build row exists so the caller can watch
   // the transfer, instead of blocking the request until the download ends.
@@ -155,6 +158,8 @@ export const buildsRoutes: FastifyPluginAsync = async (app) => {
       if (app.config.build.provider === 'url' && !body.data.artifactUrl) {
         throw new ValidationError("artifactUrl is required when build.provider is 'url'");
       }
+      // Outside the try below: a bad variant is the caller's 400, not a failed fetch's 502.
+      const input = { ...body.data, variant: resolveBuildVariant(app.config, body.data.project, body.data.variant) };
       try {
         // Default stays synchronous — the response is the finished, checksummed
         // build, which is what existing callers (and the E2E suite) rely on.
@@ -162,7 +167,7 @@ export const buildsRoutes: FastifyPluginAsync = async (app) => {
         // the transfer over /:id/stream; awaiting a multi-hundred-MB download
         // leaves no window to observe progress and risks a request timeout.
         if (body.data.async) {
-          const { build, completed } = await startBuildFetch(app.config, body.data);
+          const { build, completed } = await startBuildFetch(app.config, input);
           completed.catch((err: unknown) => {
             // runFetch already recorded 'corrupt' and published the failure;
             // this only stops an unhandled rejection.
@@ -170,7 +175,7 @@ export const buildsRoutes: FastifyPluginAsync = async (app) => {
           });
           return reply.status(202).send(build);
         }
-        const build = await triggerBuildFetch(app.config, body.data);
+        const build = await triggerBuildFetch(app.config, input);
         return reply.status(201).send(build);
       } catch (err) {
         req.log.error(err, 'Build fetch failed');

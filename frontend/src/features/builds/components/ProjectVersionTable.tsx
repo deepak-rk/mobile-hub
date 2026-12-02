@@ -20,7 +20,12 @@ function makeColumns(onView: (build: Build) => void) {
   return [
     columnHelper.accessor('version', {
       header: 'Version',
-      cell: (info) => <Mono>{info.getValue()}</Mono>,
+      cell: (info) => (
+        <>
+          <Mono>{info.getValue()}</Mono>
+          {info.row.original.variant ? <> · {info.row.original.variant}</> : null}
+        </>
+      ),
     }),
     columnHelper.accessor('platform', {
       header: 'Platform',

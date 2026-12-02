@@ -32,6 +32,12 @@ export interface IBuildProvenance {
 export interface IBuild extends Document {
   project: string;
   platform: 'android' | 'ios';
+  /**
+   * The project variant this artifact is for, in the project's declared
+   * spelling; null for a build every variant runs (the usual case: one
+   * build, several brand or market targets chosen at run time).
+   */
+  variant: string | null;
   version: string;
   artifactUrl: string;
   artifactPath: string | null;
@@ -64,6 +70,7 @@ const buildSchema = new Schema<IBuild>(
   {
     project: { type: String, required: true, index: true },
     platform: { type: String, enum: ['android', 'ios'], required: true },
+    variant: { type: String, default: null },
     version: { type: String, required: true },
     artifactUrl: { type: String, required: true },
     artifactPath: { type: String, default: null },
@@ -124,12 +131,18 @@ buildSchema.index({ project: 1, platform: 1, version: 1 });
  * never a corrupted artifact.
  */
 buildSchema.index(
-  { project: 1, platform: 1, version: 1 },
+  { project: 1, platform: 1, variant: 1, version: 1 },
   {
     unique: true,
     partialFilterExpression: { status: 'downloading' },
-    name: 'one_inflight_fetch_per_version',
+    // Variant joined the key on 2026-12-02: two brands of one version are two
+    // artifacts. The old index of the same purpose is dropped at boot
+    // (`retireLegacyBuildIndexes`), or it would still refuse the second brand.
+    name: 'one_inflight_fetch_per_variant_version',
   },
 );
+
+/** Index names this model no longer declares. */
+export const LEGACY_BUILD_INDEXES = ['one_inflight_fetch_per_version'];
 
 export const Build = model<IBuild>('Build', buildSchema);

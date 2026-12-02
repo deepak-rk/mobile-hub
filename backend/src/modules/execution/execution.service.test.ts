@@ -5,6 +5,7 @@ import * as path from 'path';
 import { execSync } from 'child_process';
 import { Types } from 'mongoose';
 import { ExecutionRun } from './execution-run.model';
+import { Build } from '../builds/build.model';
 import { env } from '../../config/env';
 import { PLATFORM_DEFAULTS, resolveProjects } from '../../config/org-config.schema';
 import * as devicesService from '../devices/devices.service';
@@ -263,6 +264,30 @@ describe('triggerExecutionRun: project platforms and variants', () => {
     const create = vi.spyOn(ExecutionRun, 'create');
     await expect(trigger(project, variant)).rejects.toMatchObject({ code, statusCode: 400 });
     expect(create).not.toHaveBeenCalled();
+  });
+
+  it('stores the declared spelling of a variant named another way', async () => {
+    const create = vi.spyOn(ExecutionRun, 'create').mockResolvedValue(fakeRunDoc() as never);
+    vi.spyOn(devicesService, 'acquireLock').mockResolvedValue(null);
+    await trigger('branded', ' ALPHA ');
+    expect((create.mock.calls[0][0] as { variant: string }).variant).toBe('alpha');
+  });
+
+  it("refuses a build made for another variant; a build for every variant runs any", async () => {
+    const create = vi.spyOn(ExecutionRun, 'create').mockResolvedValue(fakeRunDoc() as never);
+    vi.spyOn(devicesService, 'acquireLock').mockResolvedValue(null);
+    const buildId = new Types.ObjectId().toString();
+    const findBuild = vi.spyOn(Build, 'findById');
+    const withBuild = (variant: string) =>
+      triggerExecutionRun({ ...baseInput, project: 'branded', variant, buildId, run: runCmd, allowDuplicate: true }, projects.branded.automation, undefined, projects.branded);
+
+    findBuild.mockResolvedValue({ version: '1.2.0', variant: 'beta' } as never);
+    await expect(withBuild('alpha')).rejects.toMatchObject({ code: 'VARIANT_BUILD_MISMATCH', statusCode: 400 });
+    expect(create).not.toHaveBeenCalled();
+    await withBuild('Beta'); // same variant, another spelling
+    findBuild.mockResolvedValue({ version: '1.2.0', variant: null } as never);
+    await withBuild('alpha');
+    expect(create).toHaveBeenCalledTimes(2);
   });
 
   it('records the hub as the executor', async () => {

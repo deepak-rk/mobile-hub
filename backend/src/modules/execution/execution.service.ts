@@ -53,6 +53,7 @@ import {
   ErrorClass,
 } from './execution-run.model';
 import { publishExecutionEvent } from './execution.events';
+import { matchDeclaredVariant } from '../../config/variants';
 import { generateRunReport } from './run-archives';
 import { mergedOutlineTitles, readScenarioDetails } from './scenario-details';
 import { ConflictError, NotFoundError, ValidationError } from '../../common/errors/app-error';
@@ -169,7 +170,18 @@ export async function triggerExecutionRun(
   appiumConfig?: EffectiveConfig['appium'],
   project?: ProjectConfig,
 ): Promise<IExecutionRun> {
-  assertVariantAllowed(project, input.variant);
+  input = { ...input, variant: resolveRunVariant(project, input.variant) };
+  // A build made for one variant must not run as another: the suite would
+  // test brand A's app with brand B's data and fail for no reason in the app.
+  if (input.buildId && input.variant) {
+    const build = await getBuild(input.buildId).catch(() => null);
+    if (build?.variant && build.variant !== input.variant) {
+      throw new ValidationError(
+        `Build ${build.version} is the '${build.variant}' variant; this run is '${input.variant}'. Pick a build for '${input.variant}', or one built for every variant.`,
+        'VARIANT_BUILD_MISMATCH',
+      );
+    }
+  }
   if (!input.allowDuplicate) {
     const duplicate = await findDuplicateRun(input);
     if (duplicate) throw new DuplicateRunError(duplicate);
@@ -1742,10 +1754,16 @@ export async function sweepStaleCacheSnapshots(
  * project without them takes none. Checked at trigger time so a typo is a 400
  * now rather than a suite running against the wrong target minutes later.
  */
-export function assertVariantAllowed(
-  project: ProjectConfig | undefined,
-  variant: string | undefined,
-): void {
+export function assertVariantAllowed(project: ProjectConfig | undefined, variant: string | undefined): void {
+  resolveRunVariant(project, variant);
+}
+
+/**
+ * `assertVariantAllowed`, returning the declared spelling: "BrandA",
+ * "brand_a" and "brand-a" all name a declared "brand-a" (see
+ * config/variants.ts), and the run stores the declared one.
+ */
+export function resolveRunVariant(project: ProjectConfig | undefined, variant: string | undefined): string | undefined {
   const declared = project?.variants ?? [];
   const name = project?.displayName ?? 'This project';
   if (declared.length === 0) {
@@ -1755,7 +1773,7 @@ export function assertVariantAllowed(
         'VARIANT_NOT_DECLARED',
       );
     }
-    return;
+    return undefined;
   }
   if (!variant) {
     throw new ValidationError(
@@ -1763,12 +1781,14 @@ export function assertVariantAllowed(
       'VARIANT_REQUIRED',
     );
   }
-  if (!declared.includes(variant)) {
+  const match = matchDeclaredVariant(declared, variant);
+  if (!match) {
     throw new ValidationError(
       `Unknown variant '${variant}'. Declared: ${declared.join(', ')}.`,
       'VARIANT_UNKNOWN',
     );
   }
+  return match;
 }
 
 /**

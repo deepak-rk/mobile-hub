@@ -27,6 +27,8 @@ export interface Build {
   _id: string;
   project: string;
   platform: 'android' | 'ios';
+  /** The project variant this artifact is for; null (or absent on older rows) for a build every variant runs. */
+  variant?: string | null;
   version: string;
   artifactUrl: string;
   /** Where the artifact lives on the host's disk. Null before it's fetched, and again once purged. */
