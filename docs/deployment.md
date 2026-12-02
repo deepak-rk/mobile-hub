@@ -202,6 +202,7 @@ These are not blocking V1 but should be addressed before a community instance is
 | Rate limiting | `@fastify/rate-limit` is already in the plan (backend CLAUDE.md); ensure it's configured before going public |
 | Backup | `mongodump` to a separate volume or S3 on a cron schedule |
 | Log retention | Pino logs to stdout; use Docker log driver (e.g. `json-file` with `max-size`) or ship to a log aggregator |
+| One hub per database | A hub holds a lease in its database (`hublease` collection) and a second hub pointed at the same database refuses to start after about 40 s, naming the holder. Run one hub per database; for a blue/green switch, stop the old hub first (a clean stop releases the lease at once). Agents are unaffected |
 
 ---
 

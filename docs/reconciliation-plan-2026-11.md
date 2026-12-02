@@ -204,6 +204,8 @@ Three of these are features with no equivalent anywhere in this plan or in `docs
 
 **Done 2026-11-30:** the reference's Scenarios tab, as a Scenarios panel on run detail (`GET /api/execution/:id/scenarios` from the kept raw results: steps with time each, nested commands, failing step and error, tags, parameters, screenshots), and an HTML Allure report built for every run that writes raw results.
 
+**Done 2026-12-02 (Critical 9, hub half):** a second hub on the same database is refused at boot by a lease (`modules/hosts/hub-lease.ts`), before boot recovery could fail the first hub's runs.
+
 ### 10.2 Data we already hold and do not show
 
 | # | Reference behaviour | What we have | Gap |

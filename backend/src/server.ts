@@ -33,6 +33,13 @@ import { streamingService, recoverOrphanedStreamSessions } from './modules/strea
 import { shutdownAppiumServers } from './modules/execution/appium.service';
 import { agentTokenIsConfigured } from './modules/agent-auth/agent-auth';
 import dynamicImport from './common/dynamic-import';
+import {
+  acquireHubLease,
+  describeHolder,
+  HUB_LEASE_RENEW_MS,
+  releaseHubLease,
+  renewHubLease,
+} from './modules/hosts/hub-lease';
 import type * as MongooseIndexGuard from 'mongoose-index-guard';
 
 const SCHEDULER_TICK_MS = 60_000;
@@ -99,6 +106,19 @@ async function start(): Promise<void> {
     app.log.error(err instanceof Error ? err.message : err, 'Index build failed');
     process.exit(1);
   }
+
+  // Before any recovery: recovery fails every run left in flight, and a run
+  // in flight under another live hub on this database is not orphaned.
+  const lease = await acquireHubLease((msg) => app.log.warn(msg));
+  if (!lease.ok) {
+    app.log.error(
+      `Another hub is running on this database (${describeHolder(lease.holder)}). ` +
+        'Two hubs would fail each other\'s runs and dispatch the same queue twice. ' +
+        'Stop the other hub, or point this one at a different database (MONGODB_URI).',
+    );
+    process.exit(1);
+  }
+  const hubInstanceId = lease.instanceId;
 
   const recovered = await recoverOrphanedRuns(app.config.appium);
   if (recovered > 0) {
@@ -315,13 +335,30 @@ async function start(): Promise<void> {
     clearInterval(deviceLockSweepInterval);
     clearInterval(queueDispatchInterval);
     clearInterval(schedulerInterval);
+    clearInterval(leaseInterval);
     // No capture process may outlive the server.
     await streamingService.shutdown();
     // Same rule as captures: a server this process started must not outlive it.
     await shutdownAppiumServers();
     await app.close();
+    // Last, so no other hub starts while this one still has work in hand.
+    await releaseHubLease(hubInstanceId).catch(() => undefined);
     process.exit(0);
   };
+
+  // Lost means another hub decided this one was dead (it stalled past the
+  // lease, e.g. a suspended laptop) and took over: carrying on would be two hubs.
+  let leaseLost = false;
+  const leaseInterval = setInterval(() => {
+    renewHubLease(hubInstanceId)
+      .then((held) => {
+        if (held || leaseLost) return;
+        leaseLost = true;
+        app.log.error('Another hub took over this database while this one was unresponsive; stopping this hub');
+        void shutdown('HUB_LEASE_LOST');
+      })
+      .catch((err: unknown) => app.log.error(err, 'Hub lease renewal failed'));
+  }, HUB_LEASE_RENEW_MS);
 
   process.on('SIGTERM', () => void shutdown('SIGTERM'));
   process.on('SIGINT', () => void shutdown('SIGINT'));

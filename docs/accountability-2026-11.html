@@ -291,7 +291,7 @@ const R=[
 [6,'Critical 6','In-memory per-device set not cleared → queue stuck','P','DB lock only'],
 [6,'Critical 7','Runs stamped with the wrong machine id never claimed','P','Dispatcher not hub-filtered'],
 [6,'Critical 8','Inbound probe firewalled; http:80 fallback','N','Pull model; single hub URL'],
-[6,'Critical 9','Duplicate hubs/agents at different commits','L','Agents done (per-id lock, fingerprint conflict); a second hub on the same database is not yet detected'],
+[6,'Critical 9','Duplicate hubs/agents at different commits','F','Done 2026-12-02: agents by per-id lock and fingerprint conflict (2026-11-24, 2026-11-28); hubs by a lease document in the database (modules/hosts/hub-lease.ts). A hub takes it before boot recovery (which would otherwise fail the other hubs runs) and renews it every 10 s; a second hub waits one lease period (30 s plus one renewal) and then refuses to start, naming the holder; a dead process on the same machine is taken over at once; a hub that finds its lease taken stops; a clean shutdown releases it. Tested against MongoDB (six hubs starting together, one wins), mutation-checked; live: a second hub on the same database waited 40 s and exited 1 while the first kept running'],
 [6,'Critical 10','In-memory job store lost results','P','Mongo'],
 [6,'Critical 11','Fallback deleted another machine\'s device','P','No delete fallback'],
 [6,'Critical 12','Failed verify read as "nothing installed"','F','Never read as none installed; f137197: an unverified install now shows "Done with warning" with the reason instead of a plain done'],

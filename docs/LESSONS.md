@@ -398,3 +398,9 @@ Runs copied the dependency cache in (41 s) and then `npm ci` deleted it. I skipp
 
 **Rule:** judge a performance fix by the whole run's time before and after, measured live, not by the one step it removes. If a cache step is wasted, ask what makes the cache useless and fix that, rather than turning the cache off.
 
+## 2026-12-02 — An upsert keyed only on _id is not a lock
+
+The first hub-lease draft took a free lease with `updateOne({ _id }, $set, { upsert: true })`. With six hubs starting together, four "won": once the first inserted the document, the others' filters matched it and overwrote it. The concurrency test caught it before it was wired in.
+
+**Rule:** to take something that does not exist yet, insert and let the unique `_id` refuse the losers; to take it over, filter on exactly the holder you read (id and renewal time). An upsert filter must contain the condition that makes the write exclusive, not only the key.
+
