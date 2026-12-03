@@ -227,7 +227,7 @@ Three of these are features with no equivalent anywhere in this plan or in `docs
 15. **Grid / Table / Multi-view** as one three-way switch on Devices. We have a multi-device view; it is not reachable as a peer of the list.
 16. **A persistent fleet-health indicator in the header** (`12/12 agents stale`) alongside the environment badge. We have the activity module; we do not have an always-visible "is the lab healthy" signal.
 17. **Short run ids as the primary handle** (`84185`) with the full id available but not shown.
-18. **Code-version and toolchain-version tables with a "sync all" action.** **Done 2026-11-30**: code versions in Hosts → Agent releases (sync all); toolchain versions in Hosts → Fleet toolchain (drift from the fleet majority marked; no sync, the hub cannot install SDKs). This is the UI for the agent self-update / deploy gap already recorded in §9 items 11 and in the accountability page as `Agent self-update`, `Tarball installer`, `deploy-requests`. Worth noting the reference has the *screen* and not the mechanism either — both tables render "no agents have reported version info yet".
+18. **Code-version and toolchain-version tables with a "sync all" action.** (Corrected 2026-12-03: ours is one release for the whole fleet; there is no per-host "sync now", no step progress and no live log.) **Done 2026-11-30**: code versions in Hosts → Agent releases (sync all); toolchain versions in Hosts → Fleet toolchain (drift from the fleet majority marked; no sync, the hub cannot install SDKs). This is the UI for the agent self-update / deploy gap already recorded in §9 items 11 and in the accountability page as `Agent self-update`, `Tarball installer`, `deploy-requests`. Worth noting the reference has the *screen* and not the mechanism either — both tables render "no agents have reported version info yet".
 
 **Done 2026-11-30:** item 9 is met by the readout row (`docs/ui/direction-plan.md` replaces hero tiles with it); items 10 and 11 (Devices grouped by state, each with the action it implies); item 13 (log tail under each started run).
 
@@ -296,3 +296,17 @@ What this pass found that §10 did not: the reference's scheduler and runner are
 - Agent onboarding: the reference shows Add agent as coming soon; we have per-agent credentials.
 - The reference marks unfinished features as "coming soon, depends on X" instead of showing zeros — the same rule as lesson 53 (no measurement is not 0).
 - A stage table with the error on the failing stage, a run-level error banner, and broken counted apart from failed: all already here.
+
+### 11.8 Component research and corrections (2026-12-03)
+
+The pass above listed features. It did not record states, emphasis or the small things (a pill that appears in one state only, a caption, a disabled button), and it got some details wrong. Each area was then studied component by component: `docs/research/reference-farm/` (8 areas, one file per component; its README says how far each kind of claim can be trusted).
+
+**Corrections to 11.1–11.7**
+- "Pass-through" on the runner summary means *ran*, not *passed*; the gauge is progress, not pass rate. The STATUS column counts scenarios, not runs.
+- "Select all (15 of 19)" on build detail is the devices on agent hosts, not "compatible devices".
+- "13:40 → 15:09 · no change" in a suggestion is the run's start to its p90 end, not a move; the suggestion card also appears when everything is clear (it spreads load).
+- Our installed-apps view shows the version code only. Our cinema is a panel, not a tab. Our agent rollout is fleet-wide, not per host.
+
+**Defects in our own code found by the research (each verified, each a row on accountability page 8):** the Scenarios panel is empty during a live run; the log viewer loads a whole log as one block; cinema frames stop after 10 minutes; the schedule clash check compares start times only; the Devices page does not refresh itself; schedule delete has no confirmation; "broken" is teal, not amber; the agent writes no log file; a weekly schedule holds one time of day; the status board is per project, so saved executions would collide.
+
+**Order of work** (replaces the order implied above): small defects first (refresh, confirmation, colour, Scenarios during a run), then the scheduler model (several times, several targets, a fire record), then the duration and clash engine with the verdict banner, then live step events, then the log with line numbers.

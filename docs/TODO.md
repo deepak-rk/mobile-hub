@@ -416,6 +416,8 @@ Grouped by what each would actually require, since several share a blocker:
 - [ ] Devices: console (device log) tab; per-device permission editor with read-back.
 - [ ] Fleet: agent logs from the hub (masked tail); drain a host; deploy steps with a live log.
 - [ ] Builds: show build number, branch, commit, build type with search; catalogue totals; contributors and commit changelog; signed QR install link.
+- [x] **Component research (2026-12-03)**: every screen broken down component by component in [`docs/research/reference-farm/`](./research/reference-farm/README.md). Research only; nothing built.
+- [ ] **Defects in our own code found by it** (verified): Scenarios panel empty during a live run; log viewer loads the whole log as one block; cinema frames stop after 10 minutes; schedule clash check compares start times only; Devices page does not auto-refresh; schedule delete has no confirmation; "broken" drawn teal; agent writes no log file; weekly schedule holds one time of day; status board shared per project.
 
 ## Stubs & placeholders — tracked for future completion or removal
 

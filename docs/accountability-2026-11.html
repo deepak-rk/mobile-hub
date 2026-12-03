@@ -358,7 +358,7 @@ const R=[
 [0,'Live check','Demo test repo opened no app when a run had no build, so every scenario timed out on the home screen','F','Fixed in the demo repo (launch the installed app by package); verified 3/3 specs on the emulator; push pending'],
 // page 7 — the reference farm's own running UI, read 2026-11-29 (plan rev 2 §10).
 // Architecture and lessons only; no organisation, host, product, entity or people names.
-[7,'Run detail','A "cinema" tab replaying the run visually, beside Overview / Scenarios / Log','F','Done 2026-11-30 (owner: yes): while a run executes, a device screenshot every 5 s (EXECUTION_RECORD_FRAMES_SECONDS, cap 120) through the job pipeline, stored with the run; Cinema panel on run detail with scrub, step and play. Android only'],
+[7,'Run detail','A "cinema" tab replaying the run visually, beside Overview / Scenarios / Log','F','Done 2026-11-30 (owner: yes): while a run executes, a device screenshot every 5 s (EXECUTION_RECORD_FRAMES_SECONDS, cap 120) through the job pipeline, stored with the run; Cinema panel on run detail with scrub, step and play. Android only. Corrected 2026-12-03: it is a panel, not a tab (run detail has no tabs), and at the defaults frames cover only the first 10 minutes of a run'],
 [7,'Onboarding','In-product guided tours recorded from the real app: step list with durations, tooltips over live UI, keyboard stepping, notes toggle','F','Done 2026-11-30 (owner: yes): Getting-started tour over the live UI (9 steps, highlights real elements across Devices, Execution, Hosts), arrow keys and Esc, notes toggle, offered once and replayable from [ tour ]'],
 [7,'Devices','Per-device run-health strip: the last N run outcomes as dots on the card','F','Done 2026-11-29: GET /api/devices/overview (one aggregation for the fleet); last 10 finished runs as linked dots plus failure share (cancelled not counted; none = unknown, not 0 %)'],
 [7,'Devices','Installed apps shown as icons + count on the device card','F','Done 2026-11-29: same overview call; newest successful install per app per device, minus later uninstalls; card shows the first two and +N'],
@@ -383,7 +383,7 @@ const R=[
 [7,'Confirms','The reference runs both light and dark themes','P','tokens.css does too, and 9437379 means every status badge clears 4.5:1 in all three theme blocks'],
 // page 8 — second, full pass over the reference farm screens (64 photos, 2026-12-03; plan 11). Features only, no names.
 [8,'Live view','Appium capabilities as copyable JSON per device','P','AppiumCapabilities.tsx (copy button), reachable from the card'],
-[8,'Live view','Installed apps with version name and version code','P','InstalledOnDevice.tsx shows versionName and versionCode from the agent package listing'],
+[8,'Live view','Installed apps with version name and version code','P','Corrected 2026-12-03: only the version code is shown; the agent never collects the version name (agent/device-actions.ts)'],
 [8,'Live view','Reboot, screenshot and install build from the live view','P','Device jobs (2026-11-24 / 11-29). The reference shows remote control switched off with a date; ours is built (Android)'],
 [8,'Live view','Reproducible device state switch beside the stream','P','Done 2026-12-02 per project (deviceState applied before each run); not a per-device switch on the viewer'],
 [8,'Live view','Console tab: the device log (logcat) streaming in the viewer','G','Not built. Needs a read-only streaming device job; plan 11.1'],
@@ -425,8 +425,18 @@ const R=[
 [8,'Scheduler','Capacity view: share of each host busy per hour over a day, the proposed runs drawn on top','G','Plan 11.5'],
 [8,'Scheduler','Forecast: every fire in the next 7 days marked clear or clashing, saved time against proposed time','G','Plan 11.5'],
 [8,'Scheduler','Plain-language placement (weekdays after 6pm, finish by 10pm) with the understood words listed','G','Optional; a small rule set, not a model. Plan 11.5, last'],
+[8,'Own defect','Scenarios panel is empty during a live run','G','GET /:id/scenarios reads the results folder that is filled only at suite end; live results go to the board only. docs/research/reference-farm/04-execution-live'],
+[8,'Own defect','Log viewer loads the whole log of a finished run as one block','G','No line numbers, paging or virtualisation; a 24,000-line log is realistic. 05-run-results/10'],
+[8,'Own defect','Cinema frames stop after 10 minutes at the defaults','G','Every 5 s, cap 120 (env.ts). A late failure is never on film. 05-run-results/12'],
+[8,'Own defect','Schedule clash check compares start times only','G','30 min window on one device: passes a long overlapping run, refuses two short ones. 07-scheduling-assistant/13'],
+[8,'Own defect','Devices page does not refresh on its own','G','useDevices called without an interval. 01-devices-and-live-view/03'],
+[8,'Own defect','Deleting a schedule has no confirmation','G','SchedulesPage.tsx. 06-scheduler/04'],
+[8,'Own defect','Broken is drawn teal while the comment says amber','G','--status-smoke is teal. 05-run-results/13'],
+[8,'Own defect','Agent writes no log file, yet the rollout panel points at its agent log','G','Launcher spawns with inherited output. 02-fleet/11'],
+[8,'Own defect','A weekly schedule holds one time of day','G','The reference fires most schedules twice a day. 06-scheduler/13'],
+[8,'Research','Component research for all 64 screens: 8 areas, one file per component','F','docs/research/reference-farm (anatomy, states seen or inferred, data, our status with file references, build tickets, checks). 170 links fetched once; resolving is not proof'],
 [8,'Runner','Named, editable executions (name, branch, suite, variants, tag expression, both platforms) re-run as Run N; edits apply from the next run only','P','Shared presets (2026-11-30), variant groups and reruns cover the parts; there is no saved execution with a run counter; plan 11.6'],
-[8,'Runner','Execution summary: progress gauge, passed, failed, running, scheduled, not run; per-platform and per-variant pass-through bars; run all','P','Status board per group (2026-11-23) has the tree; the summary tiles and pass-through bars are not drawn'],
+[8,'Runner','Execution summary: progress gauge, passed, failed, running, scheduled, not run; per-platform and per-variant pass-through bars; run all','P','Status board per group (2026-11-23) has the tree; the summary tiles and bars are not drawn. Corrected 2026-12-03: pass-through there means ran, not passed, and the gauge is progress, not pass rate; our tree is per project, so two saved executions would overwrite each other'],
 ];
 const counts={};R.forEach(r=>counts[r[3]]=(counts[r[3]]||0)+1);
 let active=null;const tiles=document.getElementById('tiles');

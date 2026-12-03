@@ -416,3 +416,8 @@ I added a test through a Python script typed into a bash heredoc; the `\n` insid
 
 **Rule:** no edit scripts in heredocs, however small. Write the script with the Write tool and run the file.
 
+## 2026-12-03 — A screen review that listed features and missed how they behave
+
+Asked to re-evaluate the plan against 64 photos of the reference app "without missing a grain", I wrote one line per feature and marked rows present from a keyword search. The owner caught it with one example: the scheduling assistant's verdict banner changes colour on a clash, and I had recorded it as "conflict count". A second, component-level pass then found three tracker rows I had marked present that were wrong (version name shown, cinema as a tab, per-host sync), and ten defects in our own code that the feature pass could not see (an empty Scenarios panel during a live run, a log viewer that loads the whole log, a clash check on start times only).
+
+**Rule:** a review of a screen records, per component, its states (which were seen, which are inferred), what draws the eye and why, and the small parts, not only what the screen does. A row is "present" only after reading the code that does it, not after a grep hit on a related word. Say which kind of pass was done when reporting it.

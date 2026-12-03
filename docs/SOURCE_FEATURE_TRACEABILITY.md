@@ -312,3 +312,5 @@ Recorded when noticed rather than left to be rediscovered.
 | ~~**`sdk_gphone64_x86_64` on the device detail page**~~ | **Resolved 2026-09-02:** the value stays, the label was the defect. It names a *system image*, not a product model, so calling it "Model" was simply false. The detail page is the diagnostic view and "which system image is this AVD running" is a real question, so hiding it there — as the cards do — would have been the wrong trade. |
 
 **2026-12-03 — second screen pass.** 45 further reference features, each with its status, are on page 8 of `docs/accountability-2026-11.html`; the gaps are ordered in `docs/reconciliation-plan-2026-11.md` §11 and listed in `docs/TODO.md`.
+
+Component-level research for the same screens: `docs/research/reference-farm/README.md`.
