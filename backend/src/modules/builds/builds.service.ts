@@ -216,7 +216,7 @@ export interface ListAvailableBuildsInput {
  * for the provider layer to be exercised (and tested) ahead of that UI.
  */
 export async function listAvailableBuilds(config: EffectiveConfig, input: ListAvailableBuildsInput) {
-  const provider = getBuildProvider(config.build.provider);
+  const provider = getBuildProvider(config.build.provider, config.build);
   return provider.listBuilds(
     { project: input.project, platform: input.platform },
     { cursor: input.cursor, limit: input.limit },
@@ -243,7 +243,7 @@ async function runFetch(
   build: IBuild,
 ): Promise<IBuild> {
   const destPath = path.join(env.BUILDS_DIR, artifactFileName(build));
-  const provider = getBuildProvider(config.build.provider);
+  const provider = getBuildProvider(config.build.provider, config.build);
 
   try {
     // Persisting every chunk would be thousands of writes per artifact; a ~1s

@@ -10,14 +10,20 @@ features:
 
 build:
   provider: url # url | nexus | s3 | webhook
+  # Where a version's artifact lives, from {project} {platform} {version}
+  # {variant} {ext} (apk or ipa). This is the default for nexus and s3.
+  # Credentials come from the environment (backend/.env.example), never here.
   nexus:
     baseUrl: https://nexus.example.com
-    repository: mobile-builds
+    repository: mobile-builds # a raw (path-addressed) repository
+    # pathTemplate: "{project}/{platform}/{version}/{project}-{version}.{ext}"
   # s3:
   #   bucket: my-org-builds
   #   region: us-east-1
+  #   keyTemplate: "{project}/{platform}/{version}/{project}-{version}.{ext}"
+  #   endpoint: https://minio.example.com # an S3-compatible store; omit for AWS
   # webhook:
-  #   endpoint: https://ci.example.com/hooks/mobile-hub-build
+  #   endpoint: https://ci.example.com/mobile-hub # see docs/modules/builds.md, "Webhook contract"
 
 # Appium servers the hub starts for its own runs. Off by default: starting a
 # server is a real side effect on the host, and an org running its own Appium

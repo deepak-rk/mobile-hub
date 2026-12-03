@@ -131,6 +131,7 @@ The reviews were *right* about everything I could verify that wasn't stale — i
 | Device state applied before a run, then settle | **DONE 2026-12-02** | ✅ `applyRunDeviceState` in `device-jobs.service.ts`, `deviceState` in project config |
 | Install delivery claimed once per lease | **DONE 2026-12-02** | ✅ `claimDelivery` in `install-runs.service.ts` |
 | System dialog over the app is the device's failure | **DONE 2026-12-03** | ✅ `parseScreenState`, `systemDialogOnScreen` |
+| Nexus, S3 and webhook build sources | **DONE 2026-12-03** | ✅ `providers/nexus-build-provider.ts`, `s3-build-provider.ts`, `sigv4.ts`, `webhook-build-provider.ts` |
 | Install progress never moves backwards | **DONE 2026-11-30** | ✅ `acceptsProgress` in `install-runs.service.ts` |
 | Device state: appearance, text size, location (Android) | **DONE 2026-11-30** | ✅ `common/device-actions.ts`, `agent/device-actions.ts`, `RemoteControls.tsx` |
 | macOS free memory via vm_stat | **DONE 2026-11-30** | ✅ `parseVmStatAvailable` in `agent/diagnostics.ts` |

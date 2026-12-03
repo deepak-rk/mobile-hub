@@ -1,8 +1,6 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { fileURLToPath } from 'url';
-import { Readable, Transform } from 'stream';
-import { pipeline } from 'stream/promises';
 import {
   BuildFetchContext,
   BuildFetchProgress,
@@ -12,22 +10,8 @@ import {
   BuildListPagination,
   BuildProvider,
 } from '../build-provider';
-import { IBuildProvenance } from '../build.model';
-
-const FETCH_TIMEOUT_MS = 60_000;
-
-/** Every field this provider can never know, filled in around whatever the caller supplies. */
-function provenanceFrom(fields: Partial<IBuildProvenance>): IBuildProvenance {
-  return {
-    buildNumber: null,
-    branch: null,
-    commitSha: null,
-    commitTitle: null,
-    sourceTimestamp: null,
-    sourceUrl: null,
-    ...fields,
-  };
-}
+import { downloadToFile } from './http-download';
+import { provenanceFrom } from './provenance';
 
 export class UrlBuildProvider implements BuildProvider {
   readonly name = 'url' as const;
@@ -60,32 +44,10 @@ export class UrlBuildProvider implements BuildProvider {
       };
     }
 
-    const res = await globalThis.fetch(ctx.artifactUrl, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
-    if (!res.ok || !res.body) {
-      throw new Error(`Failed to fetch build artifact: ${res.status} ${res.statusText}`);
-    }
-
-    const header = res.headers.get('content-length');
-    const totalBytes = header ? Number(header) : null;
-    // Best-effort only: an absent or unparseable Last-Modified must not fail
-    // a fetch whose actual job (getting the bytes) already succeeded.
-    const lastModified = res.headers.get('last-modified');
-    const sourceTimestamp = lastModified && !Number.isNaN(Date.parse(lastModified)) ? new Date(lastModified) : null;
-    let downloadedBytes = 0;
-    const counter = new Transform({
-      transform(chunk: Buffer, _encoding, callback) {
-        downloadedBytes += chunk.length;
-        onProgress?.(downloadedBytes, Number.isFinite(totalBytes) ? totalBytes : null);
-        callback(null, chunk);
-      },
-    });
-
-    await pipeline(Readable.fromWeb(res.body), counter, fs.createWriteStream(destPath));
-
-    const { size } = fs.statSync(destPath);
+    const { sizeBytes, sourceTimestamp } = await downloadToFile(ctx.artifactUrl, {}, destPath, onProgress);
     return {
       sourceUrl: ctx.artifactUrl,
-      sizeBytes: size,
+      sizeBytes,
       provenance: provenanceFrom({ sourceUrl: ctx.artifactUrl, sourceTimestamp }),
     };
   }

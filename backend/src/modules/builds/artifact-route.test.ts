@@ -104,6 +104,18 @@ describe('POST / with a variant', () => {
     expect(fetch).not.toHaveBeenCalled();
   });
 
+  it('browses the configured build source: 400 without project and platform, 409 when the source cannot list', async () => {
+    expect((await app.inject({ method: 'GET', url: '/available?project=plain' })).statusCode).toBe(400);
+    const res = await app.inject({ method: 'GET', url: '/available?project=plain&platform=android' });
+    expect(res.statusCode).toBe(409);
+    expect(res.json()).toMatchObject({ code: 'BUILD_SOURCE_LIST_FAILED' });
+    const page = { items: [{ version: '2.0.0' }], nextCursor: null };
+    const list = vi.spyOn(service, 'listAvailableBuilds').mockResolvedValue(page as never);
+    const ok = await app.inject({ method: 'GET', url: '/available?project=plain&platform=android&limit=5&cursor=abc' });
+    expect(ok.json()).toEqual(page);
+    expect(list.mock.calls[0][1]).toEqual({ project: 'plain', platform: 'android', limit: 5, cursor: 'abc' });
+  });
+
   it('fetches under the declared spelling', async () => {
     const fetch = vi.spyOn(service, 'triggerBuildFetch').mockResolvedValue({ id: 'b2' } as never);
     const res = await post('branded', 'Brand_A');

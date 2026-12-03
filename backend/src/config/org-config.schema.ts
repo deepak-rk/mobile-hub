@@ -38,12 +38,22 @@ const buildConfigSchema = z
   .object({
     provider: buildProviderNameSchema.optional(),
     url: z.object({}).strict().optional(),
+    // Credentials are never config: NEXUS_USERNAME/NEXUS_PASSWORD,
+    // AWS_ACCESS_KEY_ID/AWS_SECRET_ACCESS_KEY, BUILD_WEBHOOK_TOKEN (env.ts).
+    // Templates name where a version's artifact lives, from {project},
+    // {platform}, {version}, {variant} and {ext} (apk or ipa).
     nexus: z
-      .object({ baseUrl: z.string().optional(), repository: z.string().optional() })
+      .object({ baseUrl: z.string().url().optional(), repository: z.string().optional(), pathTemplate: z.string().min(1).optional() })
       .strict()
       .optional(),
     s3: z
-      .object({ bucket: z.string().optional(), region: z.string().optional() })
+      .object({
+        bucket: z.string().optional(),
+        region: z.string().optional(),
+        keyTemplate: z.string().min(1).optional(),
+        // An S3-compatible store (MinIO, Ceph, R2...), addressed path-style.
+        endpoint: z.string().url().optional(),
+      })
       .strict()
       .optional(),
     webhook: z.object({ endpoint: z.string().optional() }).strict().optional(),
@@ -220,8 +230,8 @@ export interface EffectiveConfig {
   build: {
     provider: BuildProviderName;
     url: Record<string, never>;
-    nexus: { baseUrl?: string; repository?: string };
-    s3: { bucket?: string; region?: string };
+    nexus: { baseUrl?: string; repository?: string; pathTemplate?: string };
+    s3: { bucket?: string; region?: string; keyTemplate?: string; endpoint?: string };
     webhook: { endpoint?: string };
     retention: { keepPerGroup: number; olderThanDays: number | null };
   };

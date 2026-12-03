@@ -59,6 +59,14 @@ const envSchema = z.object({
   // The Allure command line, for the merged report of a run and its reruns.
   // Unset: the merged raw results are still downloadable, no HTML is built.
   ALLURE_CLI: z.string().optional(),
+  // Build source credentials (build.provider in the org config). Never in the
+  // YAML: config is readable through the API, these are not.
+  NEXUS_USERNAME: z.string().optional(),
+  NEXUS_PASSWORD: z.string().optional(),
+  AWS_ACCESS_KEY_ID: z.string().optional(),
+  AWS_SECRET_ACCESS_KEY: z.string().optional(),
+  AWS_SESSION_TOKEN: z.string().optional(),
+  BUILD_WEBHOOK_TOKEN: z.string().optional(),
   EXECUTION_RECORD_FRAMES_SECONDS: z.coerce.number().int().min(0).default(5),
   EXECUTION_RECORD_FRAMES_MAX: z.coerce.number().int().min(1).default(120),
   STREAM_START_STAGGER_MS: z.coerce.number().int().min(0).default(750),

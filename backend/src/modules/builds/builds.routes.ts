@@ -8,6 +8,7 @@ import {
   listBuilds,
   purgeBuildArtifact,
   refetchBuild,
+  listAvailableBuilds,
   resolveBuildVariant,
   startBuildFetch,
   triggerBuildFetch,
@@ -29,10 +30,32 @@ const triggerBody = z.object({
   async: z.boolean().optional(),
 });
 
+const availableQuery = z.object({
+  project: z.string().min(1),
+  platform: z.enum(['android', 'ios']),
+  cursor: z.string().max(2000).optional(),
+  limit: z.coerce.number().int().min(1).max(200).optional(),
+});
+
 export const buildsRoutes: FastifyPluginAsync = async (app) => {
   app.get('/', async (req) => {
     const { project, platform } = req.query as Record<string, string>;
     return listBuilds({ project, platform });
+  });
+
+  /**
+   * What the configured build source holds for an app (Nexus, S3, webhook),
+   * one page at a time; nothing is downloaded. The `url` source has nothing
+   * to browse and answers 409.
+   */
+  app.get('/available', async (req) => {
+    const q = availableQuery.safeParse(req.query);
+    if (!q.success) throw new ValidationError(q.error.message);
+    try {
+      return await listAvailableBuilds(app.config, q.data);
+    } catch (err) {
+      throw new ConflictError(err instanceof Error ? err.message : String(err), 'BUILD_SOURCE_LIST_FAILED');
+    }
   });
 
   app.get('/:id', async (req) => {

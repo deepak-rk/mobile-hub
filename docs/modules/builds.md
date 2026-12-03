@@ -4,7 +4,7 @@
 
 Built and verified: the `Build` model, the `BuildProvider` interface with a working `url` adapter (which also accepts `file://`), the streamed-checksum integrity gate that `status: 'ready'` depends on, retention/GC, and artifact byte-serving for the agent.
 
-**Not built, or built differently from what's written below** — the `InstallJob` progress/WS pipeline (the model is written by nothing), the concurrent-fetch race guard, and the Nexus/S3/webhook adapters (real stubs — reject clearly, don't fetch). `BuildProvider.listBuilds()` **built 2026-09-21** — returns a paginated, provider-neutral `BuildListPage`; `url` rejects it (nothing to browse per-fetch), nexus/s3/webhook reject the same way `fetch()` already did. Not wired to a route — `listAvailableBuilds()` exists at the service layer but there is no browse-a-remote-source UI to call it yet, so build *discovery* is still effectively "only what someone POSTs" in practice, just no longer for lack of an interface. Real **build provenance** (branch/commit/build number/source timestamp) also added the same day — see the `Build` model. Note that installing a build *onto a device* is a separate module (`device-installs`) built 2026-08-29, not the `InstallJob` described here. `docs/TODO.md` § "Spec & reference drift" holds the authoritative diff.
+**Not built, or built differently from what's written below** — the `InstallJob` progress/WS pipeline (the model is written by nothing), the concurrent-fetch race guard, and the Nexus/S3/webhook adapters (**built 2026-12-03**, see Adapters below; they were stubs that rejected). `BuildProvider.listBuilds()` **built 2026-09-21** — returns a paginated, provider-neutral `BuildListPage`; `url` rejects it (nothing to browse per-fetch), nexus/s3/webhook reject the same way `fetch()` already did. Wired to `GET /api/builds/available?project=&platform=[&cursor=&limit=]` since 2026-12-03 (no browse UI yet). Real **build provenance** (branch/commit/build number/source timestamp) also added the same day — see the `Build` model. Note that installing a build *onto a device* is a separate module (`device-installs`) built 2026-08-29, not the `InstallJob` described here. `docs/TODO.md` § "Spec & reference drift" holds the authoritative diff.
 **Blueprint ref:** [architecture-blueprint.md §4 (Build, InstallJob), §11 (BuildProviderRegistry), §12b](../architecture-blueprint.md)
 **Competitive context:** [competitive-analysis.md §4g, §4h](../competitive-analysis.md)
 
@@ -85,20 +85,23 @@ Different organisations store builds differently: some use Nexus, some push to S
 Provider is configured in `mobilehub.org.yaml` (with optional project-level override):
 
 ```yaml
-builds:
-  provider: nexus     # nexus | s3 | direct-url | custom
+build:
+  provider: nexus     # url | nexus | s3 | webhook
   nexus:
     baseUrl: https://nexus.internal.example.com
-    repo: mobile-releases
-    tlsSkipVerify: false    # explicit opt-in only — never silently bypassed
+    repository: mobile-releases            # raw (path-addressed) repository
+    pathTemplate: "{project}/{platform}/{version}/{project}-{version}.{ext}"
   # s3:
   #   bucket: my-mobile-builds
   #   region: ap-south-1
-  # direct-url: (no extra config — artifact URL is passed directly per build)
-  # custom:
-  #   fetchScript: ./scripts/fetch-build.sh
-  #   listScript: ./scripts/list-builds.sh
+  #   keyTemplate: "{project}/{platform}/{version}/{project}-{version}.{ext}"
+  #   endpoint: https://minio.internal.example.com   # S3-compatible; omit for AWS
+  # webhook:
+  #   endpoint: https://ci.internal.example.com/mobile-hub
+  # url: (no extra config; the artifact URL is passed per build)
 ```
+
+Templates take `{project}`, `{platform}`, `{version}`, `{variant}` and `{ext}` (`apk` or `ipa`); a template naming `{variant}` needs the build's variant. Credentials are environment variables only (`NEXUS_USERNAME`/`NEXUS_PASSWORD`, `AWS_ACCESS_KEY_ID`/`AWS_SECRET_ACCESS_KEY`/`AWS_SESSION_TOKEN`, `BUILD_WEBHOOK_TOKEN`); config is readable through the API and must not hold them. There is no TLS-skip option: use a trusted certificate (or `NODE_EXTRA_CA_CERTS` for a private CA).
 
 ### BuildProvider interface
 
@@ -115,12 +118,28 @@ The rest of the system only calls this interface — never the adapter directly.
 
 | Adapter | Notes |
 |---|---|
-| `NexusBuildProvider` | Maven/Nexus 3 repository; `tlsSkipVerify` is an explicit YAML key, defaults to `false` — never silently bypassed |
-| `S3BuildProvider` | AWS S3 or S3-compatible storage (MinIO, Cloudflare R2); uses AWS SDK v3 |
-| `DirectUrlBuildProvider` | Plain HTTPS download; URL provided per-build at trigger time |
-| `CustomBuildProvider` | Calls a user-defined shell script or webhook; escape hatch for anything not natively supported |
+| `UrlBuildProvider` | Plain HTTPS (or `file://`) download; URL given per build. Cannot list |
+| `NexusBuildProvider` | Nexus Repository 3, raw repository: downloads `{baseUrl}/repository/{repository}/{pathTemplate}` with basic auth when `NEXUS_USERNAME` is set; lists through `/service/rest/v1/assets` (Nexus's own continuation token is the cursor), keeping paths that match the template |
+| `S3BuildProvider` | AWS S3 or S3-compatible (MinIO, Ceph, R2) via `endpoint`, path-style. GET object and ListObjectsV2 signed with AWS Signature Version 4 (`sigv4.ts`, Node crypto, checked against the S3 documentation's worked examples) instead of the AWS SDK; unsigned for a public bucket |
+| `WebhookBuildProvider` | A team's own service, behind the contract below; the escape hatch for anything else |
 
-`BuildProviderRegistry` maps the `provider` string from config to the correct adapter class. It is initialized once at startup from the resolved `OrgConfig`.
+`getBuildProvider(config.build.provider, config.build)` picks the adapter per fetch, so a config reload takes effect without a restart.
+
+### Webhook contract
+
+A build service only has to answer two GETs, both with `Authorization: Bearer <BUILD_WEBHOOK_TOKEN>` when that is set:
+
+```
+GET {endpoint}/builds?project=<id>&platform=android|ios[&cursor=<c>&limit=<n>]
+  200 { "items": [ { "version": "1.4.0", "artifactUrl": "https://...", "provenance": { ... } } ],
+        "nextCursor": "<c>" | null }
+
+GET {endpoint}/builds/resolve?project=<id>&platform=android|ios&version=<v>[&variant=<variant>]
+  200 { "artifactUrl": "https://...", "provenance": { "buildNumber": "...", "branch": "...",
+        "commitSha": "...", "commitTitle": "...", "sourceTimestamp": "ISO-8601" } }
+```
+
+`provenance` and its fields are optional. The hub downloads `artifactUrl` **without** the bearer token (it is often a pre-signed link on another host), then checksums the bytes like any other build. An answer that does not fit this shape fails the fetch with the reason.
 
 ---
 
