@@ -44,6 +44,13 @@ export const buildsRoutes: FastifyPluginAsync = async (app) => {
   });
 
   /**
+   * Which kind of build source is configured, and whether it can be browsed:
+   * what the fetch panel needs to offer a list or a URL form. Only the kind,
+   * never its endpoint or bucket (the full config is admin-only).
+   */
+  app.get('/source', () => ({ provider: app.config.build.provider, canList: app.config.build.provider !== 'url' }));
+
+  /**
    * What the configured build source holds for an app (Nexus, S3, webhook),
    * one page at a time; nothing is downloaded. The `url` source has nothing
    * to browse and answers 409.

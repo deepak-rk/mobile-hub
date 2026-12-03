@@ -9,6 +9,9 @@ import { ProjectVersionTable } from '../components/ProjectVersionTable';
 import { Changelog } from '../components/Changelog';
 import { summarizeProjects } from '../lib/summarizeProjects';
 import type { Build } from '../types';
+import { FetchBuildPanel } from '../components/FetchBuildPanel';
+import { useAuth } from '@/features/auth/useAuth';
+import { useProjects } from '@/features/execution/api/execution.api';
 
 /**
  * Builds page — three drill-down levels over the same `GET /builds` data:
@@ -22,6 +25,10 @@ export function BuildsPage() {
   const { data: builds, isPending, error, refetch } = useBuilds();
   const [projectParam, setProjectParam] = useSearchParamsState('project', '');
   const [openBuild, setOpenBuild] = useState<Build | null>(null);
+  const { can } = useAuth();
+  const { data: projectOptions } = useProjects();
+  // Only apps declared in config: a name seen only in history has no source settings to fetch with.
+  const declaredProjects = useMemo(() => (projectOptions ?? []).filter((p) => p.declared), [projectOptions]);
 
   const data = useMemo(() => builds ?? [], [builds]);
   const projects = useMemo(() => summarizeProjects(data), [data]);
@@ -57,6 +64,8 @@ export function BuildsPage() {
           )
         }
       />
+
+      {can('operator', 'admin') && declaredProjects.length > 0 ? <FetchBuildPanel projects={declaredProjects} builds={data} /> : null}
 
       <QueryBoundary
         isPending={isPending}

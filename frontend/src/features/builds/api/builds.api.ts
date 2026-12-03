@@ -44,3 +44,52 @@ export function usePurgeBuild() {
     },
   });
 }
+
+/** The configured build source: its kind, and whether it can be browsed (a plain URL source cannot). */
+export function useBuildSource() {
+  return useQuery({
+    queryKey: ['builds', 'source'],
+    queryFn: async () => (await api.get<{ provider: string; canList: boolean }>('/builds/source')).data,
+    staleTime: 60_000,
+  });
+}
+
+export interface AvailableBuild {
+  version: string;
+  artifactUrl?: string;
+  provenance?: { sourceTimestamp?: string | null; buildNumber?: string | null; branch?: string | null } | null;
+}
+
+/** One page of what the source holds for an app; nothing is downloaded. */
+export function useAvailableBuilds(project: string, platform: 'android' | 'ios', cursor: string | null, enabled: boolean) {
+  return useQuery({
+    queryKey: ['builds', 'available', project, platform, cursor],
+    enabled: enabled && project.length > 0,
+    queryFn: async () =>
+      (
+        await api.get<{ items: AvailableBuild[]; nextCursor: string | null }>('/builds/available', {
+          params: { project, platform, limit: 50, ...(cursor ? { cursor } : {}) },
+        })
+      ).data,
+  });
+}
+
+export interface FetchBuildInput {
+  project: string;
+  platform: 'android' | 'ios';
+  version: string;
+  variant?: string;
+  artifactUrl?: string;
+}
+
+/** Starts a fetch and returns as soon as the build row exists; the list then follows its progress. */
+export function useFetchBuild() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: FetchBuildInput) => (await api.post<Build>('/builds', { ...input, async: true })).data,
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['builds'] });
+    },
+  });
+}
+

@@ -116,6 +116,10 @@ describe('POST / with a variant', () => {
     expect(list.mock.calls[0][1]).toEqual({ project: 'plain', platform: 'android', limit: 5, cursor: 'abc' });
   });
 
+  it('says which kind of source is configured, nothing more', async () => {
+    expect((await app.inject({ method: 'GET', url: '/source' })).json()).toEqual({ provider: 'url', canList: false });
+  });
+
   it('fetches under the declared spelling', async () => {
     const fetch = vi.spyOn(service, 'triggerBuildFetch').mockResolvedValue({ id: 'b2' } as never);
     const res = await post('branded', 'Brand_A');
