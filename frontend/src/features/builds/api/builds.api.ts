@@ -45,6 +45,16 @@ export function usePurgeBuild() {
   });
 }
 
+/** How many devices hold each build of an app right now, by build id. */
+export function useInstalledCounts(project: string | null) {
+  return useQuery({
+    queryKey: ['builds', 'installed-counts', project],
+    enabled: Boolean(project),
+    queryFn: async () =>
+      (await api.get<Record<string, number>>(`/device-installs/projects/${encodeURIComponent(project ?? '')}/installed-counts`)).data,
+  });
+}
+
 /** The configured build source: its kind, and whether it can be browsed (a plain URL source cannot). */
 export function useBuildSource() {
   return useQuery({

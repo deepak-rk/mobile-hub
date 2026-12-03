@@ -11,6 +11,7 @@ import {
   UnknownDeviceError,
   triggerInstallRun,
   getPendingInstallsForMachine,
+  getInstalledCountsForProject,
   getActiveInstallCountForMachine,
   reportTargetProgress,
   acceptsProgress,
@@ -345,6 +346,40 @@ describe('acceptsProgress', () => {
     expect(acceptsProgress('done', 'done')).toBe(false);
     expect(acceptsProgress('error', 'installing')).toBe(false);
     expect(acceptsProgress('error', 'done')).toBe(true);
+  });
+});
+
+describe('getInstalledCountsForProject', () => {
+  it('counts each device under the build it holds now, on both platforms', async () => {
+    const find = vi.spyOn(InstallRun, 'find');
+    find
+      .mockReturnValueOnce({
+        sort: vi.fn().mockResolvedValue([
+          {
+            id: 'run-1',
+            buildId: { toString: () => 'build-1' },
+            targets: [
+              { machineId: 'h', deviceUdid: 'd1', status: 'done', endedAt: new Date('2026-01-01'), packageName: 'com.shop' },
+              { machineId: 'h', deviceUdid: 'd2', status: 'done', endedAt: new Date('2026-01-01'), packageName: 'com.shop' },
+              { machineId: 'h', deviceUdid: 'd3', status: 'done', endedAt: new Date('2026-01-01'), packageName: 'com.shop' },
+            ],
+          },
+          // d1 moved on to build-2.
+          { id: 'run-2', buildId: { toString: () => 'build-2' }, targets: [{ machineId: 'h', deviceUdid: 'd1', status: 'done', endedAt: new Date('2026-01-02'), packageName: 'com.shop' }] },
+        ]),
+      } as never)
+      .mockReturnValueOnce({
+        sort: vi.fn().mockResolvedValue([
+          { id: 'run-3', buildId: { toString: () => 'build-ios' }, targets: [{ machineId: 'mac', deviceUdid: 'sim-1', status: 'done', endedAt: new Date('2026-01-01'), packageName: null }] },
+        ]),
+      } as never);
+    // d3's copy was uninstalled after it arrived.
+    vi.spyOn(UninstallRun, 'find').mockResolvedValue([
+      { packageName: 'com.shop', targets: [{ machineId: 'h', deviceUdid: 'd3', status: 'done', endedAt: new Date('2026-01-03') }] },
+    ] as never);
+
+    expect(await getInstalledCountsForProject('shop')).toEqual({ 'build-1': 1, 'build-2': 1, 'build-ios': 1 });
+    expect(find.mock.calls.map((c) => ((c as unknown[])[0] as { platform: string }).platform)).toEqual(['android', 'ios']);
   });
 });
 

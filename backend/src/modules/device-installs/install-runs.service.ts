@@ -479,12 +479,50 @@ export interface InstalledDevice {
 export async function getInstalledDevicesForBuild(buildId: string): Promise<InstalledDevice[]> {
   const build = await getBuild(buildId);
   if (!build) return [];
+  const stillInstalled = (await currentInstalls(build.project, build.platform)).filter((latest) => latest.buildId === buildId);
 
+  // One batch lookup for names rather than N+1 single-device queries.
+  const devices = await getDevicesByUdids([...new Set(stillInstalled.map((latest) => latest.deviceUdid))]);
+  const nameByKey = new Map(devices.map((d) => [deviceKey(d.machineId, d.udid), d.name]));
+
+  return stillInstalled.map((latest) => ({
+    deviceUdid: latest.deviceUdid,
+    machineId: latest.machineId,
+    deviceName: nameByKey.get(deviceKey(latest.machineId, latest.deviceUdid)) ?? null,
+    installRunId: latest.installRunId,
+    installedAt: latest.installedAt,
+    packageName: latest.packageName,
+    note: latest.note,
+  }));
+}
+
+/**
+ * How many devices hold each build of an app right now, by build id (builds
+ * on no device are absent). The same "currently" as
+ * `getInstalledDevicesForBuild`, for a whole version table in one pass
+ * instead of one lookup per row.
+ */
+export async function getInstalledCountsForProject(project: string): Promise<Record<string, number>> {
+  const counts: Record<string, number> = {};
+  for (const platform of ['android', 'ios'] as const) {
+    for (const latest of await currentInstalls(project, platform)) {
+      counts[latest.buildId] = (counts[latest.buildId] ?? 0) + 1;
+    }
+  }
+  return counts;
+}
+
+/**
+ * Each device's current install of an app on one platform: its most recent
+ * successful install, unless a completed uninstall of that package came
+ * after it. The rule behind both functions above.
+ */
+async function currentInstalls(project: string, platform: string) {
   // Oldest first, so the last write per device wins and the map ends up
   // holding each device's most recent successful install.
   const runs = await InstallRun.find({
-    project: build.project,
-    platform: build.platform,
+    project,
+    platform,
     'targets.status': 'done',
   }).sort({ createdAt: 1 });
 
@@ -521,7 +559,7 @@ export async function getInstalledDevicesForBuild(buildId: string): Promise<Inst
     }
   }
 
-  const current = [...latestByDevice.values()].filter((latest) => latest.buildId === buildId);
+  const current = [...latestByDevice.values()];
 
   // A device whose package was successfully uninstalled *after* this install
   // completed no longer has it — checked per (host, device, package), so an
@@ -551,20 +589,7 @@ export async function getInstalledDevicesForBuild(buildId: string): Promise<Inst
     if (!removedAt) return true;
     return latest.installedAt !== null && removedAt <= latest.installedAt;
   });
-
-  // One batch lookup for names rather than N+1 single-device queries.
-  const devices = await getDevicesByUdids([...new Set(stillInstalled.map((latest) => latest.deviceUdid))]);
-  const nameByKey = new Map(devices.map((d) => [keyOf(d.machineId, d.udid), d.name]));
-
-  return stillInstalled.map((latest) => ({
-    deviceUdid: latest.deviceUdid,
-    machineId: latest.machineId,
-    deviceName: nameByKey.get(keyOf(latest.machineId, latest.deviceUdid)) ?? null,
-    installRunId: latest.installRunId,
-    installedAt: latest.installedAt,
-    packageName: latest.packageName,
-    note: latest.note,
-  }));
+  return stillInstalled;
 }
 
 export interface ReportTargetProgressInput {

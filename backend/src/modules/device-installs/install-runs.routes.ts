@@ -5,6 +5,7 @@ import type { JwtPayload } from 'fastify-auth-kit';
 import {
   getInstallRun,
   getInstalledDevicesForBuild,
+  getInstalledCountsForProject,
   listInstallRuns,
   reportTargetProgress,
   triggerInstallRun,
@@ -42,6 +43,12 @@ export const installRunsRoutes: FastifyPluginAsync = async (app) => {
    * entirely from install-run history — the `Build` record itself knows
    * nothing about which devices received it.
    */
+  /** How many devices hold each build of an app right now, by build id: the version table's badge. */
+  app.get('/projects/:project/installed-counts', async (req) => {
+    const { project } = req.params as { project: string };
+    return getInstalledCountsForProject(project);
+  });
+
   app.get('/builds/:buildId/devices', async (req) => {
     const { buildId } = req.params as { buildId: string };
     return getInstalledDevicesForBuild(buildId);

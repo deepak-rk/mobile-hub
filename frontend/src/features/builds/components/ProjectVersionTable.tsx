@@ -16,7 +16,7 @@ import styles from './ProjectVersionTable.module.css';
 
 const columnHelper = createColumnHelper<Build>();
 
-function makeColumns(onView: (build: Build) => void) {
+function makeColumns(onView: (build: Build) => void, installedCounts: Record<string, number> | undefined) {
   return [
     columnHelper.accessor('version', {
       header: 'Version',
@@ -61,6 +61,16 @@ function makeColumns(onView: (build: Build) => void) {
       cell: (info) =>
         info.getValue() ? <Mono>{shortId(info.getValue()!)}</Mono> : <span className={styles.dash}>—</span>,
     }),
+    columnHelper.display({
+      id: 'onDevices',
+      header: 'On devices',
+      cell: (info) => {
+        // Unknown (still loading, or the count failed) is a dash, never a 0.
+        if (!installedCounts) return <span className={styles.dash}>—</span>;
+        const n = installedCounts[info.row.original._id] ?? 0;
+        return n > 0 ? <span title="Devices whose current install of this app is this build">on {n} device{n === 1 ? '' : 's'}</span> : <span className={styles.dash}>none</span>;
+      },
+    }),
     columnHelper.accessor('fetchedAt', {
       header: 'Fetched',
       cell: (info) => formatRelative(info.getValue()),
@@ -88,9 +98,18 @@ function makeColumns(onView: (build: Build) => void) {
  * the old flat table showed, scoped to one `project`, reusing the shared
  * themed `Table` + TanStack sorting rather than rebuilding table mechanics.
  */
-export function ProjectVersionTable({ builds, onView }: { builds: Build[]; onView: (build: Build) => void }) {
+export function ProjectVersionTable({
+  builds,
+  onView,
+  installedCounts,
+}: {
+  builds: Build[];
+  onView: (build: Build) => void;
+  /** Devices holding each build now, by build id (`GET /device-installs/projects/:project/installed-counts`). */
+  installedCounts?: Record<string, number>;
+}) {
   const [sorting, setSorting] = useState<SortingState>([]);
-  const columns = useMemo(() => makeColumns(onView), [onView]);
+  const columns = useMemo(() => makeColumns(onView, installedCounts), [onView, installedCounts]);
 
   const table = useReactTable({
     data: builds,

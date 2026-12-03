@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Button, EmptyState, Page, PageHeader, QueryBoundary, useSearchParamsState } from 'react-design-kit';
 import { icons } from '@/lib/icons';
-import { useBuilds } from '../api/builds.api';
+import { useBuilds, useInstalledCounts } from '../api/builds.api';
 import { Readout } from '@/components/ui/Readout';
 import { BuildDetailDialog } from '../components/BuildDetailDialog';
 import { ProjectCatalog } from '../components/ProjectCatalog';
@@ -26,6 +26,7 @@ export function BuildsPage() {
   const [projectParam, setProjectParam] = useSearchParamsState('project', '');
   const [openBuild, setOpenBuild] = useState<Build | null>(null);
   const { can } = useAuth();
+  const { data: installedCounts } = useInstalledCounts(projectParam || null);
   const { data: projectOptions } = useProjects();
   // Only apps declared in config: a name seen only in history has no source settings to fetch with.
   const declaredProjects = useMemo(() => (projectOptions ?? []).filter((p) => p.declared), [projectOptions]);
@@ -83,7 +84,7 @@ export function BuildsPage() {
         {selectedProject ? (
           projectBuilds.length > 0 ? (
             <>
-              <ProjectVersionTable builds={projectBuilds} onView={setOpenBuild} />
+              <ProjectVersionTable builds={projectBuilds} onView={setOpenBuild} installedCounts={installedCounts} />
               <Changelog builds={projectBuilds} onView={setOpenBuild} />
             </>
           ) : (
