@@ -55,6 +55,9 @@ export const deviceActionSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('clear_app'), packageName: z.string().regex(PACKAGE_NAME, 'not an Android package name') }),
   // Read-only: the apps a user installed (not system apps), with version codes, as JSON in the job output.
   z.object({ kind: z.literal('list_packages') }),
+  // Read-only: which window has focus, and whether it is an Android system
+  // dialog (an app not responding, an app that crashed) covering the screen.
+  z.object({ kind: z.literal('screen_state') }),
   // Device state a suite may depend on. Each is read back from the phone.
   z.object({ kind: z.literal('appearance'), mode: z.enum(['dark', 'light']) }),
   // Android's text-size setting: 1 is default; the system UI offers 0.85 to 2.
@@ -67,7 +70,32 @@ export const deviceActionSchema = z.discriminatedUnion('kind', [
  * Actions that only read the device. They need no lock and may run while a
  * test or an install uses the phone: they change nothing it depends on.
  */
-export const READ_ONLY_ACTIONS: ReadonlySet<string> = new Set(['list_packages']);
+export const READ_ONLY_ACTIONS: ReadonlySet<string> = new Set(['list_packages', 'screen_state']);
+
+/** What `screen_state` reports, as JSON in the job output. */
+export interface ScreenState {
+  /** The focused window, e.g. `com.example/.MainActivity`; null when none was found. */
+  focus: string | null;
+  /** A system dialog covering the screen, in words ("system isn't responding"); null when there is none. */
+  systemDialog: string | null;
+}
+
+/**
+ * Reads `dumpsys window` for the focused window. Android titles its own
+ * dialogs "Application Not Responding: <process>" and "Application Error:
+ * <package>"; either one over the app makes every selector miss, which a
+ * suite reports as a test failure. Exported for the agent and for testing.
+ */
+export function parseScreenState(dumpsysWindow: string): ScreenState {
+  const m = /mCurrentFocus=Window\{[0-9a-f]+ u\d+ ([^}\r\n]+)\}/.exec(dumpsysWindow);
+  const focus = m ? m[1].trim() : null;
+  if (!focus) return { focus: null, systemDialog: null };
+  const anr = /^Application Not Responding: (.+)$/.exec(focus);
+  if (anr) return { focus, systemDialog: `${anr[1]} isn't responding` };
+  const crash = /^Application Error: (.+)$/.exec(focus);
+  if (crash) return { focus, systemDialog: `${crash[1]} has stopped` };
+  return { focus, systemDialog: null };
+}
 
 export type DeviceAction = z.infer<typeof deviceActionSchema>;
 
@@ -94,6 +122,8 @@ export function describeAction(action: DeviceAction): string {
       return `clear app data of ${action.packageName}`;
     case 'list_packages':
       return 'list installed apps';
+    case 'screen_state':
+      return 'read what is on screen';
     case 'appearance':
       return `switch to ${action.mode} mode`;
     case 'font_scale':

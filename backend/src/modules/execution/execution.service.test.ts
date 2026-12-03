@@ -9,6 +9,7 @@ import { Build } from '../builds/build.model';
 import { env } from '../../config/env';
 import { PLATFORM_DEFAULTS, resolveProjects } from '../../config/org-config.schema';
 import * as devicesService from '../devices/devices.service';
+import * as deviceJobsService from '../device-jobs/device-jobs.service';
 import * as activityService from '../activity/activity.service';
 import {
   triggerExecutionRun,
@@ -575,6 +576,37 @@ describe('triggerExecutionRun', () => {
     );
     expect(execStage?.status).toBe('error');
     expect(execStage?.error).toContain('1');
+  });
+
+  it('counts a failure as the device\'s when an Android system dialog covered the app', async () => {
+    const doc = fakeRunDoc();
+    vi.spyOn(ExecutionRun, 'create').mockResolvedValue(doc as never);
+    vi.spyOn(devicesService, 'acquireLock').mockResolvedValue({} as never);
+    // Clear before the suite, covered after it.
+    vi.spyOn(deviceJobsService, 'systemDialogOnScreen').mockResolvedValueOnce(null).mockResolvedValueOnce("system isn't responding");
+    const released = waitForReleaseLock();
+
+    await triggerExecutionRun({ ...baseInput, run: { command: 'node', args: ['-e', 'process.exit(1)'] } });
+    await released;
+
+    expect(doc).toMatchObject({ status: 'failed', failureKind: 'infra', errorClass: 'device_blocked' });
+  });
+
+  it('does not run the suite when a system dialog already covers the screen', async () => {
+    const doc = fakeRunDoc();
+    vi.spyOn(ExecutionRun, 'create').mockResolvedValue(doc as never);
+    vi.spyOn(devicesService, 'acquireLock').mockResolvedValue({} as never);
+    vi.spyOn(deviceJobsService, 'systemDialogOnScreen').mockResolvedValue('com.example has stopped');
+    const marker = path.join(tmpDir, 'suite-ran');
+    const released = waitForReleaseLock();
+
+    await triggerExecutionRun({ ...baseInput, run: { command: 'node', args: ['-e', `require('fs').writeFileSync(${JSON.stringify(marker)}, '')`] } });
+    await released;
+
+    expect(fs.existsSync(marker)).toBe(false);
+    expect(doc).toMatchObject({ status: 'failed', failureKind: 'infra', errorClass: 'device_blocked' });
+    const execStage = (doc.stages as { name: string; error?: string }[]).find((st) => st.name === 'execute');
+    expect(execStage?.error).toContain('com.example has stopped');
   });
 
   it('releases the lock when a run is cancelled mid-flight', async () => {

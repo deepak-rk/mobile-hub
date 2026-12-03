@@ -1,6 +1,6 @@
 import { execFile } from 'child_process';
 import { promisify } from 'util';
-import { ANDROID_KEYCODES, type DeviceAction } from '../common/device-actions';
+import { parseScreenState, ANDROID_KEYCODES, type DeviceAction } from '../common/device-actions';
 import { parsePackageList } from './installer';
 
 const run = promisify(execFile);
@@ -154,6 +154,9 @@ export async function runDeviceAction(udid: string, action: DeviceAction, deps: 
           await sleep(1000);
         }
         return { status: 'failed', error: `The device did not come back within ${RECONNECT_WAIT_MS / 1000} s of reconnecting.` };
+      }
+      case 'screen_state': {
+        return { status: 'succeeded', output: JSON.stringify(parseScreenState(await shell('dumpsys', 'window'))) };
       }
       case 'list_packages': {
         // -3: apps a user installed, not the system image. A failure here is

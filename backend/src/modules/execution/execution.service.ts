@@ -1,6 +1,6 @@
 import * as fs from 'fs';
 import { recordActivity } from '../activity/activity.service';
-import { applyRunDeviceState, queueRunFrame } from '../device-jobs/device-jobs.service';
+import { applyRunDeviceState, queueRunFrame, systemDialogOnScreen } from '../device-jobs/device-jobs.service';
 import * as path from 'path';
 import * as os from 'os';
 import * as crypto from 'crypto';
@@ -1344,6 +1344,16 @@ async function runExecution(
     await setStatus(run, 'running');
     await setStage(run, 'execute', 'running');
 
+    // A system dialog already over the screen ("system isn't responding")
+    // makes every selector miss: say so now rather than run a suite that
+    // fails for a reason that has nothing to do with the app.
+    const blockedBefore = await systemDialogOnScreen({ machineId: run.machineId, deviceUdid: run.deviceUdid, runId });
+    if (blockedBefore) {
+      await setStage(run, 'execute', 'error', `Android is showing "${blockedBefore}" over the screen; dismiss it on the device and run again.`);
+      await failRun(run, 'infra', 'device_blocked');
+      return;
+    }
+
     // Before the suite: the device settings it depends on, each read back,
     // then a pause for the UI. A setting that does not take is the device's
     // fault, never the app's.
@@ -1465,8 +1475,18 @@ async function runExecution(
       recorder.stop();
     }
 
-    // The only stage whose nonzero exit is a genuine *test* result.
-    if (!(await settleStage('execute', runOutcome, 'test', 'test_assertion'))) return;
+    // The only stage whose nonzero exit is a genuine *test* result, unless a
+    // system dialog was covering the app: then every miss was the device's.
+    let blockedAfter: string | null = null;
+    if (runOutcome.kind === 'exited' && !isSuccess(runOutcome) && !cancelledRuns.has(runId)) {
+      blockedAfter = await systemDialogOnScreen({ machineId: run.machineId, deviceUdid: run.deviceUdid, runId });
+      if (blockedAfter) {
+        const line = `device: Android is showing "${blockedAfter}" over the screen; the failures are counted as the device's, not the app's\n`;
+        logStream.write(line);
+        publishExecutionEvent(runId, { type: 'log', line });
+      }
+    }
+    if (!(await settleStage('execute', runOutcome, blockedAfter ? 'infra' : 'test', blockedAfter ? 'device_blocked' : 'test_assertion'))) return;
 
     // Exit 0 is not a pass if nothing ran. A tag or suite filter that matches
     // no tests makes the runner exit cleanly, and reporting that as green is

@@ -6,7 +6,7 @@ import * as path from 'path';
 import { env } from '../../config/env';
 import type { DeviceState } from '../../config/org-config.schema';
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from '../../common/errors/app-error';
-import { describeAction, READ_ONLY_ACTIONS, type DeviceAction } from '../../common/device-actions';
+import { describeAction, READ_ONLY_ACTIONS, type DeviceAction, type ScreenState } from '../../common/device-actions';
 import { resolveDevice } from '../devices/devices.service';
 import { deviceKey, getActiveInstallDeviceKeys } from '../device-installs/install-runs.service';
 import { Host } from '../hosts/host.model';
@@ -383,6 +383,45 @@ export async function applyRunDeviceState(
   if (settle > 0 && !isCancelled()) {
     log(`device state: waiting ${settle} s for the screen to settle\n`);
     await deps.sleep(settle * 1000);
+  }
+  return null;
+}
+
+const SCREEN_CHECK_WAIT_MS = 15_000;
+
+/**
+ * Asks the device's agent whether an Android system dialog covers the
+ * screen. Best-effort by design: an offline agent, no answer in 15 s or an
+ * unreadable answer is null ("not known"), never a reason to fail a run.
+ */
+export async function systemDialogOnScreen(
+  run: { machineId: string; deviceUdid: string; runId: string },
+  deps: ApplyStateDeps = realDeps,
+): Promise<string | null> {
+  if (mongoose.connection.readyState !== mongoose.ConnectionStates.connected) return null;
+  const host = await Host.findOne({ machineId: run.machineId }).select('status').lean<{ status?: string }>();
+  if (host?.status !== 'online') return null;
+  const job = await DeviceJob.create({
+    machineId: run.machineId,
+    deviceUdid: run.deviceUdid,
+    action: { kind: 'screen_state' },
+    requestedBy: `run:${run.runId}`,
+    idempotencyKey: null,
+    runId: run.runId,
+  });
+  jobEvents.emit(run.machineId);
+  const deadline = deps.now() + SCREEN_CHECK_WAIT_MS;
+  while (deps.now() < deadline) {
+    const current = await DeviceJob.findById(job._id);
+    if (current && current.status === 'succeeded') {
+      try {
+        return (JSON.parse(current.output ?? '{}') as ScreenState).systemDialog ?? null;
+      } catch {
+        return null;
+      }
+    }
+    if (current && !['queued', 'running'].includes(current.status)) return null;
+    await deps.sleep(500);
   }
   return null;
 }

@@ -191,6 +191,20 @@ describe('list_packages', () => {
 });
 
 
+describe('screen_state', () => {
+  it('reads the focused window from dumpsys and reports a system dialog over the screen', async () => {
+    const calls: string[] = [];
+    const runFn = (_c: string, args: string[]) => {
+      calls.push(args.join(' '));
+      return Promise.resolve({ stdout: 'WINDOW MANAGER\n  mCurrentFocus=Window{70e210 u0 Application Not Responding: system}\n', stderr: '' });
+    };
+    const out = await runDeviceAction('d1', { kind: 'screen_state' }, { runFn });
+    expect(calls).toEqual(['-s d1 shell dumpsys window']);
+    expect(out.status).toBe('succeeded');
+    expect(JSON.parse(out.output ?? '')).toEqual({ focus: 'Application Not Responding: system', systemDialog: "system isn't responding" });
+  });
+});
+
 describe('device state', () => {
   /** A phone that remembers night mode and font scale, answering the way a real emulator does. */
   function phone(opts: { ignoreWrites?: boolean } = {}) {

@@ -128,6 +128,7 @@ export type DeviceAction =
   | { kind: 'reconnect' }
   | { kind: 'clear_app'; packageName: string }
   | { kind: 'list_packages' }
+  | { kind: 'screen_state' }
   | { kind: 'appearance'; mode: 'dark' | 'light' }
   | { kind: 'font_scale'; scale: number }
   | { kind: 'location'; latitude: number; longitude: number };

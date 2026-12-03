@@ -49,6 +49,7 @@ export const ERROR_CLASSES = [
   'no_tests_matched',
   'run_timeout',
   'device_state_failed',
+  'device_blocked',
   'hub_restarted',
   'cancelled',
   'unknown',

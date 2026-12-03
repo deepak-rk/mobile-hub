@@ -410,3 +410,9 @@ The build fetch route wraps the fetch in `try { … } catch { reply 502 BUILD_FE
 
 **Rule:** validate input before the try that maps failures to an upstream error, and pin the status code with a route-level test (`app.inject`), not only a service test.
 
+## 2026-12-03 — A heredoc again turned "\n" into a real newline
+
+I added a test through a Python script typed into a bash heredoc; the `\n` inside a JavaScript string came out as a real line break, so the test file no longer parsed. The repo rule already says multi-line edits go in a script file written with the Write tool; I broke it for a "small" one.
+
+**Rule:** no edit scripts in heredocs, however small. Write the script with the Write tool and run the file.
+

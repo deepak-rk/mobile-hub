@@ -83,6 +83,8 @@ export function labelOf(action: DeviceAction | undefined): string {
       return 'Reconnect';
     case 'clear_app':
       return `Clear ${action.packageName}`;
+    case 'screen_state':
+      return 'Screen check';
     case 'list_packages':
       return 'Installed apps';
     case 'appearance':
