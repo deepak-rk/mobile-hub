@@ -408,6 +408,15 @@ Grouped by what each would actually require, since several share a blocker:
 - **Needs real suite discovery** (agreed this session as a `SuiteProvider`-style per-framework adapter, **not yet built**): a suite *dropdown* rather than a free-text field, plus `entity` and `tag` (`@smoke`) as first-class trigger inputs. Today `suite` is a caller-typed label that selects nothing.
 - **Not planned / out of scope**: the reference's separate "Infrastructure" nav section.
 
+### Reference screens, full pass (2026-12-03) — gaps, see plan §11
+- [ ] Scheduler: several targets per schedule + a fire record (past fires with pass rate and runs); Run now / Prewarm now / Duplicate; owner; cron, jitter, pause until.
+- [ ] Scheduling assistant: p50 / p90 from history, 7-day forecast, per-device timeline, move / swap suggestions, capacity per host.
+- [ ] Run detail: live steps of the running scenario; "N of about M" progress; error links to its log line, failure jump and paged log; cinema synced to scenarios; install sub-step progress.
+- [ ] Saved executions (Run N, edits apply from the next run) and an execution summary with not-run and pass-through per platform / variant.
+- [ ] Devices: console (device log) tab; per-device permission editor with read-back.
+- [ ] Fleet: agent logs from the hub (masked tail); drain a host; deploy steps with a live log.
+- [ ] Builds: show build number, branch, commit, build type with search; catalogue totals; contributors and commit changelog; signed QR install link.
+
 ## Stubs & placeholders — tracked for future completion or removal
 
 Consolidated 2026-08-27 after an honest end-to-end pass found the product's status report had been glossing over how much of this list existed. One list, so nothing here gets lost or re-discovered from scratch. Update this table in place — move a row out when it's actually built, don't just delete it.

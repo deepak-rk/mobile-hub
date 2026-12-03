@@ -248,3 +248,51 @@ Three of these are features with no equivalent anywhere in this plan or in `docs
 
 
 The reference exposes **entity** (its name for our `variant`) as a top-level filter on Execution and as a badge on every run row. §3 item 3 added `variants:` as an optional run dimension but deliberately deferred grouping to Phase 3. The screens suggest variant is not an optional extra there — it is the primary way runs are organised. Worth deciding whether variant becomes a first-class filter before Phase 3.
+
+---
+
+## 11. Second, full pass over the reference screens (2026-12-03)
+
+**Source.** 64 photographs of the reference farm, every screen this time: device live view (capabilities, installed apps, app setup, permissions), fleet (hosts, versions, proxy, agent logs, deploy progress), builds (catalogue, list, detail, contributors, changelog), execution (current runs, run detail in every state, cinema live and replay), scheduler (list, detail, past fires, edit, the scheduling assistant in all four modes) and the runner (saved executions and their summary). Features only; no organisation, host, product, entity or people names. Each item is a row on page 8 of `docs/accountability-2026-11.html` (45 rows: 1 fixed, 17 present or partly present, 25 gaps, 2 not applicable). Checked against the code, not against memory.
+
+What this pass found that §10 did not: the reference's scheduler and runner are much larger than ours, and its run detail is live at the step level. Most of the rest we already have.
+
+### 11.1 Devices
+1. **Console tab** — the device log streaming on the live view. A read-only device job; same pipeline as `list_packages`.
+2. **Permission editor per device** — every runtime permission as grant / revoke, the current state read back from the device, only the ones picked are changed, edits behind an explicit unlock. Today permissions are granted only at install, from config.
+3. Stream mode and FPS / latency on the viewer (small).
+4. Per-emulator proxy audit with a fix action (only for labs behind a proxy; low).
+
+### 11.2 Fleet
+5. **Agent logs from the hub** — a capped, masked, read-only tail per source (agent, Appium, errors). Logs never leave the host today, which is the first thing support asks for.
+6. **Drain** — stop new work on a host without blocking it.
+7. Deploy progress: steps, countdown and live log for a release rollout (the rollout itself is built).
+
+### 11.3 Builds
+8. **Show the build metadata we already store**: build number, branch, commit title, build type; search; relative / absolute dates. Data is in `provenance`; presentation only.
+9. Catalogue totals (count, disk) and a Downloaded view.
+10. Contributors, team breakdown and a commit changelog between builds — needs the commit range from the source control host.
+11. QR / link install to a physical device outside the lab — signed, short-lived link only.
+
+### 11.4 Run detail
+12. **Live step detail**: the running scenario and its steps as they happen. Needs the runner to report steps before a test ends (a reporter hook or the log), not just finished result files.
+13. **Progress as scenarios** "N of about M", M from the last comparable run, labelled as an estimate.
+14. **Error → exact log line**: the scenario error links to its line; the log viewer jumps to the failure, shows the line count, loads older pages from the end.
+15. **Cinema synced to scenarios**: the current scenario and steps beside the frame, previous / next scenario, fullscreen, keyboard, resume live.
+16. Install sub-step progress.
+
+### 11.5 Scheduler (largest gap)
+17. **Several targets per schedule**, one fire launching all of them; a **fire record** with its runs, pass rate and a bar across them (past fires).
+18. Run now, Prewarm now, Duplicate; owner shown as Triggered by.
+19. Cron with a reading in words, presets, jitter, pause until.
+20. **Scheduling assistant**: measured p50 / p90 per schedule from its history, a 7-day forecast through p90, a per-device timeline, suggestions (move a fire, swap a device) with preview and apply, device picks explained, a per-host capacity view. Build order: forecast (read-only, uses data we hold) → timeline → suggestions → capacity → plain-language input last.
+
+### 11.6 Runner
+21. **Saved executions**: a named, editable definition (branch, suite, variants, tags, platforms) run again as Run N, edits apply from the next run. Builds on shared presets and variant groups.
+22. Execution summary: progress, not-run count, per-platform and per-variant pass-through.
+
+### 11.7 Confirmed by this pass
+- Remote control: the reference ships it switched off with a target date; ours works on Android.
+- Agent onboarding: the reference shows Add agent as coming soon; we have per-agent credentials.
+- The reference marks unfinished features as "coming soon, depends on X" instead of showing zeros — the same rule as lesson 53 (no measurement is not 0).
+- A stage table with the error on the failing stage, a run-level error banner, and broken counted apart from failed: all already here.
